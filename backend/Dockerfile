@@ -2,7 +2,8 @@
 # Build context is this backend/ folder:  docker build -t bof2-api backend
 
 # ---- build ----
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Pinned to Ubuntu 24.04 (noble): the plain "10.0" tag can move to a newer distro where the apt packages below differ.
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
 
 # Restore first so this layer is cached until a project file changes.
@@ -17,7 +18,7 @@ COPY . .
 RUN dotnet publish BOF2.Api/BOF2.Api.csproj -c Release -o /app --no-restore /p:UseAppHost=false
 
 # ---- run ----
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble AS final
 WORKDIR /app
 COPY --from=build /app .
 
