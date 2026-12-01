@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://bof2-api.onrender.com/api/:path*"
+      "destination": "https://bof2-api-c5l5.onrender.com/api/:path*"
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://bof2-api.onrender.com/uploads/:path*"
+      "destination": "https://bof2-api-c5l5.onrender.com/uploads/:path*"
     },
     {
       "source": "/((?!api/|uploads/|assets/|icons/).*)",
