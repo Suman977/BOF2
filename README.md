@@ -3,7 +3,7 @@
 A Nepal-focused marketplace for requirements. Companies and individuals post what they need (how many people, budget, gender, location), and everyone else reacts and leaves feedback. It started from the sketches in `docs/sketches/`.
 
 **Stack:** ASP.NET Core Web API (.NET 10) · EF Core 10 + PostgreSQL · ASP.NET Identity + JWT (rotating refresh tokens) · React 19 + TypeScript (Vite) · Tailwind CSS v4 · TanStack Query · React Hook Form + Zod · lucide icons
-
+--
 ## Features
 
 | Area | What's there |
