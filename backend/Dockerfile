@@ -24,8 +24,12 @@ COPY --from=build /app .
 
 # The image runs as the non-root "app" user; it needs a writable uploads folder (only used without Cloudinary).
 USER root
-# libgssapi-krb5-2: Npgsql may load it while negotiating a connection; without it the process crashes (exit 139).
-RUN apt-get update     && apt-get install -y --no-install-recommends libgssapi-krb5-2     && rm -rf /var/lib/apt/lists/*     && mkdir -p /app/uploads && chown -R app:app /app/uploads
+# libgssapi-krb5-2 is only a fallback: ConnectionString.Normalize already turns off Npgsql's GSS encryption,
+# which is what used to load it. Install it when apt can, but never fail the build over it.
+RUN (apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+        || echo "WARNING: libgssapi-krb5-2 not installed; continuing") \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/uploads && chown -R app:app /app/uploads
 USER app
 
 # Render sends traffic to port 10000 by default.
