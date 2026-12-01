@@ -57,8 +57,15 @@ public static class DbSeeder
             return;
 
         var userManager = provider.GetRequiredService<UserManager<AppUser>>();
-        if (await userManager.FindByEmailAsync(adminEmail) is not null)
+        var existing = await userManager.FindByEmailAsync(adminEmail);
+        if (existing is not null)
+        {
+            // One-time recovery: set Seed__ResetAdminPassword=true to force the admin's password back to
+            // Seed:AdminPassword on the next start. Remove the setting again after logging in.
+            if (config.GetValue<bool>("Seed:ResetAdminPassword"))
+                await ResetAdminAsync(userManager, existing, adminPassword, logger);
             return;
+        }
 
         var admin = new AppUser
         {
@@ -77,5 +84,26 @@ public static class DbSeeder
 
         await userManager.AddToRoleAsync(admin, Roles.Admin);
         logger.LogInformation("Seeded admin account {Email}", adminEmail);
+    }
+
+    private static async Task ResetAdminAsync(UserManager<AppUser> userManager, AppUser admin, string password, ILogger logger)
+    {
+        var token = await userManager.GeneratePasswordResetTokenAsync(admin);
+        var result = await userManager.ResetPasswordAsync(admin, token, password);
+        if (!result.Succeeded)
+        {
+            logger.LogError("Could not reset admin password: {Errors}", string.Join("; ", result.Errors.Select(e => e.Description)));
+            return;
+        }
+
+        // Make sure the account can actually sign in: not disabled, not locked out, still an admin.
+        admin.IsDisabled = false;
+        await userManager.UpdateAsync(admin);
+        await userManager.SetLockoutEndDateAsync(admin, null);
+        await userManager.ResetAccessFailedCountAsync(admin);
+        if (!await userManager.IsInRoleAsync(admin, Roles.Admin))
+            await userManager.AddToRoleAsync(admin, Roles.Admin);
+
+        logger.LogWarning("Admin password for {Email} was reset from configuration. Remove Seed__ResetAdminPassword now", admin.Email);
     }
 }
