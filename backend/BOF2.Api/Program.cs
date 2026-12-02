@@ -60,7 +60,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
@@ -68,6 +68,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     // Behind a reverse proxy (nginx, Azure, etc.) trust X-Forwarded-For/Proto so rate limiting sees real IPs.
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Vercel -> Render is two hops (client, Vercel). Read the whole chain so RemoteIpAddress is the visitor's real IP,
+    // otherwise every user shares Vercel's address and one rate-limit bucket.
+    o.ForwardLimit = null;
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
