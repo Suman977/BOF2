@@ -369,6 +369,10 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("date_of_birth");
 
+                    b.Property<int?>("FollowerCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("follower_count");
+
                     b.Property<string>("District")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")

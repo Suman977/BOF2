@@ -57,8 +57,8 @@ export function AuthLayout({
             <Zap className="size-3.5 text-accent-400" /> Nepal's work marketplace
           </span>
           <h2 className="mt-6 font-display text-4xl leading-[1.1] font-extrabold tracking-tight text-white xl:text-5xl">
-            The place where Nepal finds work and{' '}
-            <span className="bg-gradient-to-r from-accent-300 to-accent-500 bg-clip-text text-transparent">hires people.</span>
+            Your Business, Your Identity, Our Platform{' '}
+            <span className="bg-gradient-to-r from-accent-300 to-accent-500 bg-clip-text text-transparent">Connecting You to the Right Customers</span>
           </h2>
 
           <ul className="mt-10 space-y-3">
