@@ -30,6 +30,8 @@ public class LocalFileStorage(IOptions<FileStorageOptions> options) : IFileStora
         return $"{_options.PublicBasePath}/{folder}/{fileName}";
     }
 
+    public Task<string> SaveVideoAsync(FileUpload file, string folder, CancellationToken ct = default) => SaveAsync(file, folder, ct);
+
     public Task DeleteAsync(string? url, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(url) || !url.StartsWith(_options.PublicBasePath + "/", StringComparison.Ordinal))

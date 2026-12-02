@@ -117,16 +117,18 @@ export function FormSection({
   description,
   children,
 }: {
-  title: string
+  title?: string
   description?: string
   children: ReactNode
 }) {
   return (
     <section className="space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
-      </div>
+      {(title || description) && (
+        <div>
+          {title && <h3 className="text-sm font-semibold text-slate-900">{title}</h3>}
+          {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+        </div>
+      )}
       {children}
     </section>
   )

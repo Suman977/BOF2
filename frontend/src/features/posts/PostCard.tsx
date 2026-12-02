@@ -168,9 +168,19 @@ export function PostCard({
 
       {/* Photo on the left, the requirement (the decision criteria) on the right. */}
       <div className={cn('mx-4 mt-4 grid gap-3 sm:mx-5', isCompact ? 'grid-cols-2' : 'sm:grid-cols-[minmax(0,1.2fr)_minmax(220px,0.8fr)]')}>
+        <div className="min-w-0 space-y-3">
         {post.mediaUrl ? (
           <div className="group relative overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
             <img src={post.mediaUrl} alt="" loading="lazy" className="h-full max-h-72 min-h-40 w-full object-cover" />
+            {post.extraMediaUrls?.length > 0 && (
+              <div className="absolute inset-x-2 top-2 flex gap-1.5 overflow-x-auto">
+                {post.extraMediaUrls.map((url) => (
+                  <a key={url} href={url} target="_blank" rel="noreferrer" className="size-12 shrink-0 overflow-hidden rounded-lg ring-2 ring-white/80">
+                    <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+                  </a>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               onClick={downloadPhoto}
@@ -183,12 +193,16 @@ export function PostCard({
               <span className="hidden sm:inline">Download</span>
             </button>
           </div>
-        ) : (
+        ) : !post.videoUrl ? (
           <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-50 to-accent-50 text-sm font-medium text-brand-700">
             <ImageIcon className="size-6 text-brand-300" aria-hidden />
             No photo
           </div>
+        ) : null}
+        {post.videoUrl && (
+          <video src={post.videoUrl} controls playsInline preload="metadata" className="max-h-72 w-full rounded-xl bg-black ring-1 ring-slate-200" />
         )}
+        </div>
         <div className="flex flex-col">
           <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-brand-700">
             <ListChecks className="size-4" aria-hidden />
@@ -196,16 +210,18 @@ export function PostCard({
           </h3>
           <dl className={cn('grid flex-1 gap-px overflow-hidden rounded-xl bg-slate-200/70 ring-1 ring-slate-200/70', isCompact ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-1')}>
           {post.option && !isCompact && <Detail icon={<Tag className="size-4" />} label="Option" value={postOptionLabel(post.option)} />}
-          {!isCompact && <Detail icon={<Users className="size-4" />} label="Minimum people" value={`${post.minimumNumber}+`} />}
+          {!isCompact && <Detail icon={<Users className="size-4" />} label="Creators to pay" value={`${post.minimumNumber}+`} />}
           {isCompact && <Detail icon={<MapPin className="size-4" />} label="Area" value={locationLabel(post)} />}
-          <Detail icon={<Wallet className="size-4" />} label="Maximum payment" value={formatMoney(post.maximumPayment)} highlight />
+          <Detail icon={<Wallet className="size-4" />} label={post.type === 'Type2' ? 'Price' : 'Max payment per creator'} value={formatMoney(post.maximumPayment)} highlight />
           {!isCompact && <Detail icon={<VenusAndMars className="size-4" />} label="Gender" value={genderLabel(post)} />}
           {!isCompact && <Detail icon={<MapPin className="size-4" />} label="Area" value={locationLabel(post)} />}
-          {post.contactNumber && (
+          {post.contactNumber && (post.type === 'Type2' ? (
             <Detail icon={<Phone className="size-4" />} label="Contact" value={post.contactNumber} href={`tel:${post.contactNumber.replace(/[\s-]/g, '')}`} />
-          )}
+          ) : (
+            <Detail icon={<Users className="size-4" />} label="Min followers / subscribers" value={Number(post.contactNumber).toLocaleString()} />
+          ))}
           {post.witnessContactNumber && (
-            <Detail icon={<UserCheck className="size-4" />} label="Witness contact" value={post.witnessContactNumber} />
+            <Detail icon={<UserCheck className="size-4" />} label={post.type === 'Type2' ? 'Delivery charge' : 'Preferred media'} value={post.type === 'Type2' && /^[0-9]+$/.test(post.witnessContactNumber) ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber} />
           )}
           </dl>
         </div>
@@ -282,8 +298,8 @@ export function PostCard({
           {/* The job at a glance, so people know what they're applying for. */}
           <dl className={cn('grid gap-px overflow-hidden rounded-xl bg-slate-200/70 text-center ring-1 ring-slate-200/70', isCompact ? 'grid-cols-2' : 'grid-cols-3')}>
             {[
-              { label: 'Pays up to', value: post.maximumPayment > 0 ? formatMoney(post.maximumPayment) : 'Not set' },
-              ...(isCompact ? [] : [{ label: 'People needed', value: `${post.minimumNumber}+` }]),
+              { label: post.type === 'Type2' ? 'Price' : 'Pays up to', value: post.maximumPayment > 0 ? formatMoney(post.maximumPayment) : 'Not set' },
+              ...(isCompact ? [] : [{ label: post.type === 'Type2' ? 'People needed' : 'Creators to pay', value: `${post.minimumNumber}+` }]),
               { label: 'Area', value: locationLabel(post) },
             ].map((d) => (
               <div key={d.label} className="bg-slate-50 px-2 py-2">

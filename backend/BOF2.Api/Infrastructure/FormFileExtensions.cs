@@ -12,4 +12,25 @@ public static class FormFileExtensions
         await using var stream = file.OpenReadStream();
         return await action(new FileUpload(stream, file.FileName, file.ContentType, file.Length));
     }
+
+    /// <summary>Opens every file as an upload for the duration of <paramref name="action"/>.</summary>
+    public static async Task<T> WithUploadsAsync<T>(this IReadOnlyList<IFormFile>? files, Func<IReadOnlyList<FileUpload>, Task<T>> action)
+    {
+        var streams = new List<Stream>();
+        try
+        {
+            var uploads = new List<FileUpload>();
+            foreach (var file in files ?? [])
+            {
+                var stream = file.OpenReadStream();
+                streams.Add(stream);
+                uploads.Add(new FileUpload(stream, file.FileName, file.ContentType, file.Length));
+            }
+            return await action(uploads);
+        }
+        finally
+        {
+            foreach (var stream in streams) await stream.DisposeAsync();
+        }
+    }
 }

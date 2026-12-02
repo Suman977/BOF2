@@ -49,4 +49,22 @@ public static class ImageRules
         if (error is not null)
             throw new FieldErrorsException(new Dictionary<string, string[]> { [field] = [error] });
     }
+
+    public const long MaxVideoBytes = 50 * 1024 * 1024;
+    public static readonly string[] AllowedVideoExtensions = [".mp4", ".webm", ".mov"];
+
+    /// <summary>A short clip (the 20-second limit is checked in the browser, where the length can be read before uploading).</summary>
+    public static void EnsureValidVideo(FileUpload file, string field)
+    {
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        string? error = null;
+        if (file.Length == 0) error = "The video is empty.";
+        else if (file.Length > MaxVideoBytes) error = "The video must be 50 MB or smaller.";
+        else if (!AllowedVideoExtensions.Contains(extension) ||
+                 !file.ContentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+            error = "Only an MP4, WEBM or MOV video is allowed.";
+
+        if (error is not null)
+            throw new FieldErrorsException(new Dictionary<string, string[]> { [field] = [error] });
+    }
 }

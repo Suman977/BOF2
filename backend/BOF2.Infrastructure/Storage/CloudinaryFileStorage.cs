@@ -32,13 +32,30 @@ public class CloudinaryFileStorage(Cloudinary cloudinary, ILogger<CloudinaryFile
         return result.SecureUrl.ToString().Replace("/upload/", $"/upload/{Delivery}/");
     }
 
+    public async Task<string> SaveVideoAsync(FileUpload file, string folder, CancellationToken ct = default)
+    {
+        var upload = new VideoUploadParams
+        {
+            File = new FileDescription(file.FileName, file.Content),
+            Folder = $"{RootFolder}/{folder}",
+            UseFilename = false,
+            UniqueFilename = true,
+            Overwrite = false,
+        };
+        var result = await cloudinary.UploadAsync(upload, ct);
+        if (result.Error is not null || result.SecureUrl is null)
+            throw new InvalidOperationException($"Video upload failed: {result.Error?.Message}");
+
+        return result.SecureUrl.ToString().Replace("/upload/", $"/upload/{Delivery}/");
+    }
+
     public async Task DeleteAsync(string? url, CancellationToken ct = default)
     {
         var publicId = PublicIdFrom(url);
         if (publicId is null) return;
         try
         {
-            await cloudinary.DestroyAsync(new DeletionParams(publicId) { ResourceType = ResourceType.Image });
+            await cloudinary.DestroyAsync(new DeletionParams(publicId) { ResourceType = url!.Contains("/video/upload/", StringComparison.OrdinalIgnoreCase) ? ResourceType.Video : ResourceType.Image });
         }
         catch (Exception ex)
         {
