@@ -233,7 +233,7 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
     setValue('title', ordered.map((a) => a.short).join(', '), { shouldValidate: true })
   }
 
-  const maxPhotos = 6
+  const maxPhotos: number = 6
 
   const pickFiles = async (picked: File[]) => {
     if (!picked.length) return
