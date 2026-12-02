@@ -47,33 +47,79 @@ public class PostService(
         return (await ToDtosAsync([post], ct))[0];
     }
 
-    public async Task<PostDto> CreateAsync(PostFormRequest request, FileUpload? media, CancellationToken ct = default)
+    /// <summary>The most photos a post can have.</summary>
+    private const int MaxProductPhotos = 6;
+
+    private static List<string> AllMedia(Post post)
+    {
+        var list = new List<string>();
+        if (!string.IsNullOrEmpty(post.MediaUrl)) list.Add(post.MediaUrl);
+        if (!string.IsNullOrEmpty(post.ExtraMediaUrls))
+            list.AddRange(post.ExtraMediaUrls.Split('|', StringSplitOptions.RemoveEmptyEntries));
+        return list;
+    }
+
+    private static void SetMedia(Post post, IReadOnlyList<string> urls)
+    {
+        post.MediaUrl = urls.Count > 0 ? urls[0] : null;
+        post.ExtraMediaUrls = urls.Count > 1 ? string.Join('|', urls.Skip(1)) : null;
+    }
+
+    private static void EnsurePhotoCount(PostType type, int count)
+    {
+        if (count > MaxProductPhotos)
+            throw new FieldErrorsException(new Dictionary<string, string[]>
+            {
+                ["Media"] = [$"You can add up to {MaxProductPhotos} photos."],
+            });
+    }
+
+    private async Task<List<string>> SaveAllAsync(IReadOnlyList<FileUpload> files, CancellationToken ct)
+    {
+        var saved = new List<string>();
+        try
+        {
+            foreach (var file in files)
+                saved.Add(await fileStorage.SaveAsync(file, MediaFolder, ct));
+            return saved;
+        }
+        catch
+        {
+            foreach (var url in saved) await fileStorage.DeleteAsync(url, CancellationToken.None);
+            throw;
+        }
+    }
+
+    public async Task<PostDto> CreateAsync(PostFormRequest request, IReadOnlyList<FileUpload> newMedia, FileUpload? video, CancellationToken ct = default)
     {
         var userId = currentUser.RequireUserId();
         await validator.ValidateAndThrowAsync(request, ct);
-        if (media is not null) ImageRules.EnsureValid(media, "Media");
+        foreach (var file in newMedia) ImageRules.EnsureValid(file, "Media");
+        EnsurePhotoCount(request.Type, newMedia.Count);
+        if (video is not null) ImageRules.EnsureValidVideo(video, "Video");
 
         var post = new Post { AuthorId = userId };
         Apply(post, request);
 
-        if (media is not null)
-            post.MediaUrl = await fileStorage.SaveAsync(media, MediaFolder, ct);
-
+        var saved = await SaveAllAsync(newMedia, ct);
+        SetMedia(post, saved);
         try
         {
+            if (video is not null) post.VideoUrl = await fileStorage.SaveVideoAsync(video, MediaFolder, ct);
             db.Posts.Add(post);
             await db.SaveChangesAsync(ct);
         }
         catch
         {
-            await fileStorage.DeleteAsync(post.MediaUrl, ct);
+            foreach (var url in saved) await fileStorage.DeleteAsync(url, CancellationToken.None);
+            await fileStorage.DeleteAsync(post.VideoUrl, CancellationToken.None);
             throw;
         }
 
         return await GetByIdAsync(post.Id, ct);
     }
 
-    public async Task<PostDto> UpdateAsync(Guid id, PostFormRequest request, FileUpload? media, CancellationToken ct = default)
+    public async Task<PostDto> UpdateAsync(Guid id, PostFormRequest request, IReadOnlyList<FileUpload> newMedia, FileUpload? video, CancellationToken ct = default)
     {
         var userId = currentUser.RequireUserId();
         var post = await db.Posts.FirstOrDefaultAsync(p => p.Id == id, ct)
@@ -82,30 +128,44 @@ public class PostService(
             throw new ForbiddenException("Only the author can edit this post.");
 
         await validator.ValidateAndThrowAsync(request, ct);
-        if (media is not null) ImageRules.EnsureValid(media, "Media");
+        foreach (var file in newMedia) ImageRules.EnsureValid(file, "Media");
+
+        var current = AllMedia(post);
+        // Absent KeepMedia means the photos were not touched.
+        var keep = request.KeepMedia is null
+            ? current
+            : request.KeepMedia.Where(u => !string.IsNullOrWhiteSpace(u) && current.Contains(u)).Distinct().ToList();
+        EnsurePhotoCount(request.Type, keep.Count + newMedia.Count);
 
         Apply(post, request);
         post.UpdatedAt = DateTime.UtcNow;
 
-        var oldMedia = post.MediaUrl;
-        string? newMedia = null;
-        if (media is not null)
-            post.MediaUrl = newMedia = await fileStorage.SaveAsync(media, MediaFolder, ct);
-        else if (request.RemoveMedia)
-            post.MediaUrl = null;
+        if (video is not null) ImageRules.EnsureValidVideo(video, "Video");
 
+        var saved = await SaveAllAsync(newMedia, ct);
+        var combined = keep.Concat(saved).ToList();
+        SetMedia(post, combined);
+
+        var oldVideo = post.VideoUrl;
+        string? newVideo = null;
         try
         {
+            if (video is not null) post.VideoUrl = newVideo = await fileStorage.SaveVideoAsync(video, MediaFolder, ct);
+            else if (request.RemoveVideo) post.VideoUrl = null;
             await db.SaveChangesAsync(ct);
         }
         catch
         {
-            await fileStorage.DeleteAsync(newMedia, ct);
+            foreach (var url in saved) await fileStorage.DeleteAsync(url, CancellationToken.None);
+            await fileStorage.DeleteAsync(newVideo, CancellationToken.None);
             throw;
         }
 
-        if (oldMedia != post.MediaUrl)
-            await fileStorage.DeleteAsync(oldMedia, ct);
+        if (oldVideo != post.VideoUrl)
+            await fileStorage.DeleteAsync(oldVideo, ct);
+
+        foreach (var old in current.Where(u => !combined.Contains(u)))
+            await fileStorage.DeleteAsync(old, ct);
 
         return await GetByIdAsync(post.Id, ct);
     }
@@ -124,7 +184,9 @@ public class PostService(
 
         db.Posts.Remove(post);
         await db.SaveChangesAsync(ct);
-        await fileStorage.DeleteAsync(post.MediaUrl, ct);
+        foreach (var url in AllMedia(post))
+            await fileStorage.DeleteAsync(url, ct);
+        await fileStorage.DeleteAsync(post.VideoUrl, ct);
     }
 
     private static void Apply(Post post, PostFormRequest request)
@@ -231,6 +293,8 @@ public class PostService(
 
         return posts.Select(p => new PostDto(
             p.Id, p.Type, p.Option, p.Title, p.MediaUrl,
+            string.IsNullOrEmpty(p.ExtraMediaUrls) ? [] : p.ExtraMediaUrls.Split('|', StringSplitOptions.RemoveEmptyEntries),
+            p.VideoUrl,
             p.GenderPreference.HasFlag(GenderPreference.Male),
             p.GenderPreference.HasFlag(GenderPreference.Female),
             p.MinimumNumber, p.MaximumPayment, p.ContactNumber, p.WitnessContactNumber, p.IsFromAnywhere, p.Province, p.District, p.LocalLevel,

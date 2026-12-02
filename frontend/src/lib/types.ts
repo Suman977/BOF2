@@ -44,6 +44,10 @@ export interface Post {
   option: PostOption | null
   title: string
   mediaUrl: string | null
+  /** More photos after the main one (Sell Your Products posts). */
+  extraMediaUrls: string[]
+  /** One short video (up to 20 seconds). */
+  videoUrl: string | null
   acceptsMale: boolean
   acceptsFemale: boolean
   minimumNumber: number

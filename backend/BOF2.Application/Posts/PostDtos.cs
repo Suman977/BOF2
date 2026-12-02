@@ -32,8 +32,14 @@ public class PostFormRequest
     public string? LocalLevel { get; set; }
     public string Requirement { get; set; } = string.Empty;
 
-    /// <summary>Edit only: drop the current image without uploading a new one.</summary>
-    public bool RemoveMedia { get; set; }
+    /// <summary>
+    /// Edit only: the existing photo URLs to keep, in order. Absent means "leave the photos alone".
+    /// New files (sent as <c>newMedia</c>) are added after these; the first photo overall is the main one.
+    /// </summary>
+    public List<string>? KeepMedia { get; set; }
+
+    /// <summary>Edit only: drop the current video without uploading a new one.</summary>
+    public bool RemoveVideo { get; set; }
 }
 
 public record PostDto(
@@ -42,6 +48,8 @@ public record PostDto(
     PostOption? Option,
     string Title,
     string? MediaUrl,
+    IReadOnlyList<string> ExtraMediaUrls,
+    string? VideoUrl,
     bool AcceptsMale,
     bool AcceptsFemale,
     int MinimumNumber,

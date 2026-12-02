@@ -19,7 +19,7 @@ public class PostsController(
     IFeedbackService feedback,
     IApplicationService applications) : ControllerBase
 {
-    private const long MaxUploadBytes = 6 * 1024 * 1024;
+    private const long MaxUploadBytes = 90 * 1024 * 1024;
 
     [HttpGet]
     public Task<PagedResult<PostDto>> GetFeed([FromQuery] PostQuery query, CancellationToken ct) =>
@@ -28,21 +28,21 @@ public class PostsController(
     [HttpGet("{id:guid}")]
     public Task<PostDto> GetById(Guid id, CancellationToken ct) => posts.GetByIdAsync(id, ct);
 
-    /// <summary>Create a post (multipart/form-data with an optional image in <c>media</c>).</summary>
+    /// <summary>Create a post (multipart/form-data with optional images in <c>newMedia</c> and one video in <c>video</c>).</summary>
     [HttpPost]
     [Authorize(Roles = Roles.Company)]
     [RequestSizeLimit(MaxUploadBytes)]
-    public async Task<ActionResult<PostDto>> Create([FromForm] PostFormRequest request, IFormFile? media, CancellationToken ct)
+    public async Task<ActionResult<PostDto>> Create([FromForm] PostFormRequest request, [FromForm] List<IFormFile>? newMedia, IFormFile? video, CancellationToken ct)
     {
-        var post = await media.WithUploadAsync(upload => posts.CreateAsync(request, upload, ct));
+        var post = await newMedia.WithUploadsAsync(uploads => video.WithUploadAsync(clip => posts.CreateAsync(request, uploads, clip, ct)));
         return CreatedAtAction(nameof(GetById), new { id = post.Id }, post);
     }
 
     [HttpPut("{id:guid}")]
     [Authorize(Roles = Roles.Company)]
     [RequestSizeLimit(MaxUploadBytes)]
-    public Task<PostDto> Update(Guid id, [FromForm] PostFormRequest request, IFormFile? media, CancellationToken ct) =>
-        media.WithUploadAsync(upload => posts.UpdateAsync(id, request, upload, ct));
+    public Task<PostDto> Update(Guid id, [FromForm] PostFormRequest request, [FromForm] List<IFormFile>? newMedia, IFormFile? video, CancellationToken ct) =>
+        newMedia.WithUploadsAsync(uploads => video.WithUploadAsync(clip => posts.UpdateAsync(id, request, uploads, clip, ct)));
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)

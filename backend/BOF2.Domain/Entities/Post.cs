@@ -15,6 +15,12 @@ public class Post
     public PostOption? Option { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? MediaUrl { get; set; }
+
+    /// <summary>More photos after <see cref="MediaUrl"/> (Sell Your Products posts), joined with '|'.</summary>
+    public string? ExtraMediaUrls { get; set; }
+
+    /// <summary>One short video (up to 20 seconds).</summary>
+    public string? VideoUrl { get; set; }
     public GenderPreference GenderPreference { get; set; }
     public int MinimumNumber { get; set; }
     public decimal MaximumPayment { get; set; }

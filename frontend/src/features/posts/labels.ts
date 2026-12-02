@@ -6,9 +6,9 @@ import type { Post, PostOption, PostType, ReactionType } from '@/lib/types'
  */
 export const postTypes: { value: PostType; label: string; description: string; payments: boolean }[] = [
   // Apply → hire → chat → claim payment → paid.
-  { value: 'Type1', label: 'Type 1', description: 'First post category', payments: true },
+  { value: 'Type1', label: 'Post Your Advertisement', description: 'First post category', payments: true },
   // Apply → hire → chat. No claim or payment in the app.
-  { value: 'Type2', label: 'Type 2', description: 'Second post category', payments: false },
+  { value: 'Type2', label: 'Sell Your Products', description: 'Second post category', payments: false },
 ]
 
 export const postTypeLabel = (type: PostType) => postTypes.find((t) => t.value === type)?.label ?? type
@@ -19,14 +19,23 @@ export const postTypeHasPayments = (type: PostType) => postTypes.find((t) => t.v
 /** The A / B choice on Type 1 posts. Rename here once their business meaning is final. */
 export const postOptions: { value: PostOption; label: string; description: string; disabled?: boolean }[] = [
   { value: 'A', label: 'Option A', description: 'First Type 1 option' },
-  // Shown but not selectable for now. Remove `disabled` to open it.
-  { value: 'B', label: 'Option B', description: 'Second Type 1 option', disabled: true },
+  // Option B is hidden for now. Add `{ value: 'B', label: 'Option B', description: '...' }` back to show it.
 ]
 
 /** Pre-selected on new Type 1 posts: the first option people can pick. */
 export const defaultPostOption = postOptions.find((o) => !o.disabled)?.value
 
 export const postOptionLabel = (option: PostOption) => postOptions.find((o) => o.value === option)?.label ?? option
+
+/** Promotional activities a company can pick (several allowed). `short` is what gets saved in the post title (max 120 chars in total). */
+export const promotionalActivities: { value: string; label: string; short: string }[] = [
+  { value: '1', label: 'Visit Our Business Location & Create a Promotional Video', short: 'Location Video' },
+  { value: '2', label: 'Create a Promotional Video Using Provided Photos and Videos', short: 'Promo Video' },
+  { value: '3', label: 'Add Our Promotional Banner or Footer Image to Your Video Content', short: 'Banner Ad' },
+  { value: '4', label: 'Create an Informative Video Explaining Our Business and Services', short: 'Info Video' },
+  { value: '5', label: 'Engage With Our Social Media Content (Like, Subscribe, and Comment using the provided links)', short: 'Social Engagement' },
+  { value: '6', label: 'Promote Our Platform (Download Our App or Visit Our Website)', short: 'Platform Promotion' },
+]
 
 export const reactions: { type: ReactionType; emoji: string; label: string }[] = [
   { type: 'Like', emoji: '👍', label: 'Like' },

@@ -708,6 +708,10 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("maximum_payment");
 
+                    b.Property<string>("ExtraMediaUrls")
+                        .HasColumnType("text")
+                        .HasColumnName("extra_media_urls");
+
                     b.Property<string>("MediaUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -752,6 +756,11 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                     b.Property<string>("WitnessContactNumber")
                         .HasColumnType("text")
                         .HasColumnName("witness_contact_number");
+
+                    b.Property<string>("VideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("video_url");
 
                     b.HasKey("Id")
                         .HasName("pk_posts");

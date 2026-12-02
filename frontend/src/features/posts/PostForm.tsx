@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ImagePlus, X } from 'lucide-react'
-import { Alert, Button, Card, Checkbox, Field, FieldError, FormSection, Input, Textarea } from '@/components/ui'
+import { Check, ChevronDown, ImagePlus, Video, X } from 'lucide-react'
+import { Alert, Button, Card, Checkbox, Field, FieldError, FormSection, Input, Select, Textarea } from '@/components/ui'
 import { LocationFields } from '@/features/locations/LocationFields'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { shrinkImage } from '@/lib/image'
@@ -11,13 +11,36 @@ import { cn } from '@/lib/cn'
 import { applyServerErrors } from '@/lib/formErrors'
 import type { Post } from '@/lib/types'
 import { useSavePost } from './api'
-import { defaultPostOption, postOptions, postTypes } from './labels'
+import { defaultPostOption, postOptions, postTypes, promotionalActivities } from './labels'
 
 const genderOptions = [
   { value: 'Male', label: 'Male' },
   { value: 'Female', label: 'Female' },
   { value: 'Both', label: 'Both' },
 ] as const
+
+const preferredMedia = ['Facebook', 'TikTok', 'Instagram', 'WhatsApp', 'Other']
+
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024
+const MAX_VIDEO_SECONDS = 20
+const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime']
+
+function videoDuration(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const el = document.createElement('video')
+    el.preload = 'metadata'
+    el.onloadedmetadata = () => {
+      URL.revokeObjectURL(url)
+      resolve(el.duration)
+    }
+    el.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('unreadable'))
+    }
+    el.src = url
+  })
+}
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
@@ -27,20 +50,13 @@ const schema = z
     type: z.enum(['Type1', 'Type2'], 'Choose a post type'),
     // Type 1 only; required there (see refine below).
     option: z.enum(['A', 'B'], 'Choose option A or B').optional(),
-    title: z.string().trim().min(1, 'Give your post a short title').max(120),
+    title: z.string().trim().min(1, 'This field is required').max(120),
     requirement: z.string().trim().min(1, 'Describe what you need').max(4000),
     gender: z.enum(['Male', 'Female', 'Both'], 'Choose Male, Female or Both').optional(),
-    contactNumber: z
-      .string()
-      .trim()
-      .min(1, 'Enter a contact number')
-      .regex(/^\+?[0-9][0-9\s-]{5,18}$/, 'Enter a valid phone number'),
-    // Any number, not necessarily a phone number: digits only.
-    witnessContactNumber: z
-      .string()
-      .trim()
-      .min(1, 'Enter a witness contact number')
-      .regex(/^[0-9]{1,20}$/, 'Enter numbers only (up to 20 digits)'),
+    // Type 1: minimum followers/subscribers (digits). Type 2: a phone number.
+    contactNumber: z.string().trim().min(1, 'This field is required'),
+    // Type 1: preferred media (dropdown). Type 2: any number, digits only.
+    witnessContactNumber: z.string().trim().min(1, 'This field is required'),
     minimumNumber: z.number('Enter a number').int('Whole numbers only').min(1, 'At least 1').max(10000, 'Too large').optional(),
     maximumPayment: z.number('Enter an amount').min(0, 'Cannot be negative').max(999_999_999, 'Too large'),
     isFromAnywhere: z.boolean(),
@@ -52,6 +68,14 @@ const schema = z
   .refine((v) => v.isFromAnywhere || v.province, { path: ['province'], message: 'Select a province' })
   // Type 2 posts have no gender or number of people.
   .refine((v) => v.type === 'Type2' || v.gender, { path: ['gender'], message: 'Choose Male, Female or Both' })
+  .refine((v) => v.type === 'Type2' ? /^\+?[0-9][0-9\s-]{5,18}$/.test(v.contactNumber) : /^[0-9]{1,12}$/.test(v.contactNumber), {
+    path: ['contactNumber'],
+    message: 'Enter a number',
+  })
+  .refine((v) => v.type === 'Type2' ? /^[0-9]{1,20}$/.test(v.witnessContactNumber) : preferredMedia.includes(v.witnessContactNumber), {
+    path: ['witnessContactNumber'],
+    message: 'Choose a preferred media',
+  })
   .refine((v) => v.type === 'Type2' || v.minimumNumber !== undefined, { path: ['minimumNumber'], message: 'Enter a number' })
 
 type Values = z.infer<typeof schema>
@@ -70,6 +94,68 @@ const fieldNames: (keyof Values)[] = [
   'district',
   'localLevel',
 ]
+
+/** Multi-select dropdown: the chosen activities are saved as the post title. */
+function ActivityPicker({ selected, onChange, invalid }: { selected: string[]; onChange: (next: string[]) => void; invalid: boolean }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  const toggle = (value: string) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value])
+  const summary = promotionalActivities.filter((a) => selected.includes(a.value)).map((a) => a.short).join(', ')
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-invalid={invalid}
+        className={cn('flex min-h-10 w-full items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-left text-sm ring-1', invalid ? 'ring-red-300' : 'ring-slate-300')}
+      >
+        <span className={cn('min-w-0', summary ? 'text-slate-900' : 'text-slate-400')}>{summary || 'Choose Your Promotional Activity'}</span>
+        <ChevronDown className="size-4 shrink-0 text-slate-400" />
+      </button>
+      {open && (
+        <ul role="listbox" aria-multiselectable className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-slate-200">
+          {promotionalActivities.map((a) => {
+            const on = selected.includes(a.value)
+            return (
+              <li key={a.value} role="option" aria-selected={on}>
+                <button type="button" onClick={() => toggle(a.value)} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-800 hover:bg-slate-50">
+                  <span className={cn('mt-0.5 grid size-4 shrink-0 place-items-center rounded border', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300')}>
+                    {on && <Check className="size-3" />}
+                  </span>
+                  {a.label}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+type Photo = { key: string; url?: string; file?: File }
+
+function PhotoThumb({ photo, onRemove }: { photo: Photo; onRemove: () => void }) {
+  const preview = useObjectUrl(photo.file ?? null)
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
+      <img src={preview ?? photo.url} alt="Selected" className="size-full object-cover" />
+      <Button size="icon" variant="secondary" onClick={onRemove} aria-label="Remove image" className="absolute top-2 right-2 size-8">
+        <X className="size-4" />
+      </Button>
+    </div>
+  )
+}
 
 function toDefaults(post?: Post): Partial<Values> {
   if (!post) {
@@ -105,8 +191,15 @@ function toDefaults(post?: Post): Partial<Values> {
 export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post) => void }) {
   const save = useSavePost(post?.id)
   const [formError, setFormError] = useState<string | null>(null)
-  const [file, setFile] = useState<File | null>(null)
-  const [removeExisting, setRemoveExisting] = useState(false)
+  // Photos in order: ones already on the post (url) and newly picked ones (file). The first is the main photo.
+  const [photos, setPhotos] = useState<Photo[]>(() =>
+    post ? [post.mediaUrl, ...(post.extraMediaUrls ?? [])].filter((u): u is string => !!u).map((url) => ({ key: url, url })) : [],
+  )
+  // One short video: the one already on the post (url) or a newly picked one (file).
+  const [video, setVideo] = useState<{ url?: string; file?: File } | null>(post?.videoUrl ? { url: post.videoUrl } : null)
+  const [videoError, setVideoError] = useState<string | null>(null)
+  const videoInput = useRef<HTMLInputElement>(null)
+  const videoPreview = useObjectUrl(video?.file ?? null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -129,24 +222,51 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
   const clearDistrict = useCallback(() => setValue('district', ''), [setValue])
   const clearLocalLevel = useCallback(() => setValue('localLevel', ''), [setValue])
 
-  const preview = useObjectUrl(file)
 
-  const shownImage = preview ?? (!removeExisting ? post?.mediaUrl : null)
+  const [activities, setActivities] = useState<string[]>(() => {
+    const parts = (post?.title ?? '').split(',').map((s) => s.trim())
+    return promotionalActivities.filter((a) => parts.includes(a.short)).map((a) => a.value)
+  })
+  const changeActivities = (next: string[]) => {
+    const ordered = promotionalActivities.filter((a) => next.includes(a.value))
+    setActivities(ordered.map((a) => a.value))
+    setValue('title', ordered.map((a) => a.short).join(', '), { shouldValidate: true })
+  }
 
-  const pickFile = async (picked: File | undefined) => {
+  const maxPhotos = 6
+
+  const pickFiles = async (picked: File[]) => {
+    if (!picked.length) return
+    const room = maxPhotos - photos.length
+    if (room <= 0 && maxPhotos > 1) return setFileError(`You can add up to ${maxPhotos} photos.`)
+    const batch = maxPhotos === 1 ? picked.slice(0, 1) : picked.slice(0, room)
+    const added: Photo[] = []
+    for (const original of batch) {
+      if (!ACCEPTED_TYPES.includes(original.type)) return setFileError('Only JPG, PNG, WEBP or GIF images are allowed.')
+      // Shrink first: big phone photos usually end up well under the limit.
+      const image = await shrinkImage(original)
+      if (image.size > MAX_FILE_BYTES) return setFileError('Each image must be 5 MB or smaller.')
+      added.push({ key: `${image.name}-${image.size}-${Math.random()}`, file: image })
+    }
+    setFileError(picked.length > batch.length ? `Only ${maxPhotos} photo${maxPhotos === 1 ? '' : 's'} can be added.` : null)
+    setPhotos((current) => (maxPhotos === 1 ? added : [...current, ...added]))
+  }
+
+  const pickVideo = async (picked: File | undefined) => {
     if (!picked) return
-    if (!ACCEPTED_TYPES.includes(picked.type)) return setFileError('Only JPG, PNG, WEBP or GIF images are allowed.')
-    // Shrink first: big phone photos usually end up well under the limit.
-    const image = await shrinkImage(picked)
-    if (image.size > MAX_FILE_BYTES) return setFileError('The image must be 5 MB or smaller.')
-    setFileError(null)
-    setFile(image)
+    if (!VIDEO_TYPES.includes(picked.type)) return setVideoError('Only an MP4, WEBM or MOV video is allowed.')
+    if (picked.size > MAX_VIDEO_BYTES) return setVideoError('The video must be 50 MB or smaller.')
+    try {
+      const seconds = await videoDuration(picked)
+      if (seconds > MAX_VIDEO_SECONDS + 0.5) return setVideoError(`The video must be ${MAX_VIDEO_SECONDS} seconds or shorter (this one is ${Math.round(seconds)} s).`)
+    } catch {
+      return setVideoError('This video could not be read. Try an MP4 file.')
+    }
+    setVideoError(null)
+    setVideo({ file: picked })
   }
 
-  const clearImage = () => {
-    setFile(null)
-    if (post?.mediaUrl) setRemoveExisting(true)
-  }
+  const removePhoto = (key: string) => setPhotos((current) => current.filter((p) => p.key !== key))
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
@@ -169,8 +289,15 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
       if (values.district) form.append('district', values.district)
       if (values.localLevel) form.append('localLevel', values.localLevel)
     }
-    if (file) form.append('media', file)
-    else if (removeExisting) form.append('removeMedia', 'true')
+    const kept = photos.filter((p) => p.url)
+    if (post) {
+      // Editing: say which existing photos stay (an empty value means none).
+      if (kept.length) kept.forEach((p) => form.append('keepMedia', p.url!))
+      else form.append('keepMedia', '')
+    }
+    photos.forEach((p) => p.file && form.append('newMedia', p.file))
+    if (video?.file) form.append('video', video.file)
+    else if (!video && post?.videoUrl) form.append('removeVideo', 'true')
 
     try {
       onSaved(await save.mutateAsync(form))
@@ -243,35 +370,97 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
           )}
         </FormSection>
 
-        <FormSection title="Details">
-          <Field label="Title" htmlFor="title" error={errors.title?.message}>
-            <Input id="title" maxLength={120} placeholder="e.g. 5 helpers needed for a 3-day event" {...register('title')} aria-invalid={!!errors.title} />
-          </Field>
-          <Field label="Specific requirement" htmlFor="requirement" error={errors.requirement?.message} hint="Describe the work, timing, skills and anything else people should know.">
+        <FormSection title={isType2 ? undefined : 'Details'}>
+          {isType2 ? (
+            <Field label="Product name" htmlFor="title" error={errors.title?.message}>
+              <Input id="title" maxLength={120} placeholder="e.g. Handmade wool sweater" {...register('title')} aria-invalid={!!errors.title} />
+            </Field>
+          ) : (
+            <Field label="How Would You Like to Create It?" htmlFor="title" error={errors.title ? 'Choose at least one promotional activity' : undefined} hint="You can select more than one.">
+              <input type="hidden" {...register('title')} />
+              <ActivityPicker selected={activities} onChange={changeActivities} invalid={!!errors.title} />
+            </Field>
+          )}
+          <Field
+            label={isType2 ? 'Description of your products' : 'Specific requirement'}
+            htmlFor="requirement"
+            error={errors.requirement?.message}
+            hint={isType2 ? undefined : 'Describe the work, timing, skills and anything else people should know.'}
+          >
             <Textarea id="requirement" rows={6} maxLength={4000} {...register('requirement')} aria-invalid={!!errors.requirement} />
           </Field>
         </FormSection>
 
-        <FormSection title="Image" description="Optional. JPG, PNG, WEBP or GIF up to 5 MB.">
+        <FormSection
+          title={isType2 ? 'Photo of your products' : 'Relevant image'}
+          description={`Optional. Add up to ${maxPhotos} photos. JPG, PNG, WEBP or GIF up to 5 MB each.`}
+        >
           <input
             ref={fileInput}
             type="file"
             accept={ACCEPTED_TYPES.join(',')}
+            multiple={maxPhotos > 1}
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {
-              void pickFile(e.target.files?.[0])
+              void pickFiles(Array.from(e.target.files ?? []))
               e.target.value = ''
             }}
           />
-          {shownImage ? (
-            <div className="relative overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
-              <img src={shownImage} alt="Selected" className="mx-auto max-h-72 object-contain" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {photos.map((p) => (
+              <PhotoThumb key={p.key} photo={p} onRemove={() => removePhoto(p.key)} />
+            ))}
+            {(photos.length < maxPhotos || (maxPhotos === 1 && photos.length === 1)) && (
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setDragging(true)
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setDragging(false)
+                  void pickFiles(Array.from(e.dataTransfer.files ?? []))
+                }}
+                className={cn(
+                  'flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition',
+                  photos.length === 0 && 'col-span-2 sm:col-span-3',
+                  dragging ? 'border-brand-400 bg-brand-50' : 'border-slate-300 hover:border-brand-300 hover:bg-slate-50',
+                )}
+              >
+                <ImagePlus className="size-7 text-brand-500" />
+                <span className="text-sm font-semibold text-slate-700">
+                  {maxPhotos === 1 ? (photos.length ? 'Replace image' : 'Click to browse or drag an image here') : photos.length ? 'Add more photos' : 'Click to browse or drag photos here'}
+                </span>
+              </button>
+            )}
+          </div>
+          <FieldError message={fileError ?? undefined} />
+        </FormSection>
+
+        <FormSection title="Video" description={`Optional. One video up to ${MAX_VIDEO_SECONDS} seconds (MP4, WEBM or MOV, up to 50 MB).`}>
+          <input
+            ref={videoInput}
+            type="file"
+            accept={VIDEO_TYPES.join(',')}
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(e) => {
+              void pickVideo(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+          {video ? (
+            <div className="relative overflow-hidden rounded-xl bg-black ring-1 ring-slate-200">
+              <video src={videoPreview ?? video.url} controls playsInline className="mx-auto max-h-72 w-full" />
               <div className="absolute top-3 right-3 flex gap-2">
-                <Button size="sm" variant="secondary" onClick={() => fileInput.current?.click()}>
+                <Button size="sm" variant="secondary" onClick={() => videoInput.current?.click()}>
                   Change
                 </Button>
-                <Button size="icon" variant="secondary" onClick={clearImage} aria-label="Remove image" className="size-8">
+                <Button size="icon" variant="secondary" onClick={() => setVideo(null)} aria-label="Remove video" className="size-8">
                   <X className="size-4" />
                 </Button>
               </div>
@@ -279,30 +468,17 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
           ) : (
             <button
               type="button"
-              onClick={() => fileInput.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragging(true)
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragging(false)
-                void pickFile(e.dataTransfer.files?.[0])
-              }}
-              className={cn(
-                'flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition',
-                dragging ? 'border-brand-400 bg-brand-50' : 'border-slate-300 hover:border-brand-300 hover:bg-slate-50',
-              )}
+              onClick={() => videoInput.current?.click()}
+              className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-6 py-6 text-center transition hover:border-brand-300 hover:bg-slate-50"
             >
-              <ImagePlus className="size-7 text-brand-500" />
-              <span className="text-sm font-semibold text-slate-700">Click to browse or drag an image here</span>
+              <Video className="size-7 text-brand-500" />
+              <span className="text-sm font-semibold text-slate-700">Click to add a video (max {MAX_VIDEO_SECONDS} seconds)</span>
             </button>
           )}
-          <FieldError message={fileError ?? undefined} />
+          <FieldError message={videoError ?? undefined} />
         </FormSection>
 
-        <FormSection title={isType2 ? 'Payment and contact' : 'Who you need'}>
+        <FormSection title={isType2 ? 'Payment and contact' : 'What Type of Influencer Are You Looking For?'}>
           {!isType2 && (
           <div>
             <p className="mb-2 text-sm font-medium text-slate-700">Gender</p>
@@ -325,36 +501,69 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!isType2 && (
-              <Field label="Minimum number of people" htmlFor="minimumNumber" error={errors.minimumNumber?.message}>
+              <Field label="The maximum number of creators who will be paid" htmlFor="minimumNumber" error={errors.minimumNumber?.message}>
                 <Input id="minimumNumber" type="number" inputMode="numeric" min={1} {...register('minimumNumber', { valueAsNumber: true })} aria-invalid={!!errors.minimumNumber} />
               </Field>
             )}
-            <Field label="Maximum payment (Rs.)" htmlFor="maximumPayment" error={errors.maximumPayment?.message}>
+            <Field label={isType2 ? 'Price (Rs.)' : 'Maximum payment per creator (Rs.)'} htmlFor="maximumPayment" error={errors.maximumPayment?.message}>
               <Input id="maximumPayment" type="number" inputMode="decimal" min={0} step="1" {...register('maximumPayment', { valueAsNumber: true })} aria-invalid={!!errors.maximumPayment} />
             </Field>
           </div>
-          <Field label="Contact number" htmlFor="contactNumber" error={errors.contactNumber?.message} hint="Phone number people can call about this post.">
-            <Input id="contactNumber" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="e.g. 98XXXXXXXX" {...register('contactNumber')} aria-invalid={!!errors.contactNumber} />
-          </Field>
-          <Field label="Witness contact number" htmlFor="witnessContactNumber" error={errors.witnessContactNumber?.message} hint="Numbers only. A person who can confirm this post is genuine.">
-            <Input
-              id="witnessContactNumber"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={20}
-              placeholder="e.g. 9812345678"
-              // Drop anything that isn't a digit as the user types or pastes (runs before the form reads the value).
-              onInput={(e) => {
-                e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '')
-              }}
-              {...register('witnessContactNumber')}
-              aria-invalid={!!errors.witnessContactNumber}
-            />
-          </Field>
+          {isType2 ? (
+            <>
+              <Field label="Contact number" htmlFor="contactNumber" error={errors.contactNumber?.message} hint="Phone number people can call about this post.">
+                <Input id="contactNumber" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="e.g. 98XXXXXXXX" {...register('contactNumber')} aria-invalid={!!errors.contactNumber} />
+              </Field>
+              <Field label="Delivery charge (Rs.)" htmlFor="witnessContactNumber" error={errors.witnessContactNumber?.message} hint="Numbers only.">
+                <Input
+                  id="witnessContactNumber"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={20}
+                  placeholder="e.g. 9812345678"
+                  // Drop anything that isn't a digit as the user types or pastes (runs before the form reads the value).
+                  onInput={(e) => {
+                    e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '')
+                  }}
+                  {...register('witnessContactNumber')}
+                  aria-invalid={!!errors.witnessContactNumber}
+                />
+              </Field>
+            </>
+          ) : (
+            <>
+              <Field label="Minimum Required Followers or Subscribers" htmlFor="contactNumber" error={errors.contactNumber?.message}>
+                <Input
+                  id="contactNumber"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={12}
+                  placeholder="e.g. 5000"
+                  onInput={(e) => {
+                    e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '')
+                  }}
+                  {...register('contactNumber')}
+                  aria-invalid={!!errors.contactNumber}
+                />
+              </Field>
+              <Field label="Prefer media" htmlFor="witnessContactNumber" error={errors.witnessContactNumber?.message}>
+                <Select id="witnessContactNumber" {...register('witnessContactNumber')} aria-invalid={!!errors.witnessContactNumber}>
+                  <option value="">Select social media</option>
+                  {preferredMedia.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </>
+          )}
         </FormSection>
 
-        <FormSection title="From where" description="Pick a province only, a province and district, or narrow it down to one local level.">
+        <FormSection
+          title={isType2 ? 'In Which Location Would You Like to Sell This Product?' : 'In Which Location Would You Like Creators to Promote Your Advertisement?'}
+        >
           <Checkbox label="From anywhere in Nepal" {...register('isFromAnywhere')} />
           <div className={cn('transition-opacity', isFromAnywhere && 'pointer-events-none opacity-50')}>
             <LocationFields
