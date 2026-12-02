@@ -102,7 +102,7 @@ public class AuthService(
                 Province = request.Province,
                 District = NullIfBlank(request.District),
                 LocalLevel = string.IsNullOrWhiteSpace(request.District) ? null : NullIfBlank(request.LocalLevel),
-                AdditionalPhoneNumber = NullIfBlank(request.AdditionalPhoneNumber),
+                FollowerCount = request.FollowerCount,
             },
         };
 

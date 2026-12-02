@@ -19,4 +19,7 @@ public class IndividualProfile
     /// <summary>Used for the age filter when companies send invitations.</summary>
     public DateOnly? DateOfBirth { get; set; }
     public string? AdditionalPhoneNumber { get; set; }
+
+    /// <summary>Followers / subscribers on the social media account, given at registration.</summary>
+    public int? FollowerCount { get; set; }
 }

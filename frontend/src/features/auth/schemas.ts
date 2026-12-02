@@ -56,7 +56,7 @@ export const registerSchema = z
     gender: z.enum(['Male', 'Female']).nullish(),
     dateOfBirth,
     socialMediaLink: optionalUrl,
-    additionalPhoneNumber: optionalPhone,
+    followerCount: z.string().trim().regex(/^[0-9]{0,10}$/, 'Enter a whole number, e.g. 2500'),
     ...location,
     ...passwordPair,
   })

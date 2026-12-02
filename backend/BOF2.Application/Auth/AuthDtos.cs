@@ -23,7 +23,7 @@ public record RegisterIndividualRequest(
     string Province,
     string? District,
     string? LocalLevel,
-    string? AdditionalPhoneNumber,
+    int? FollowerCount,
     string Password,
     string ConfirmPassword);
 

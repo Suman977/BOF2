@@ -26,8 +26,9 @@ public class RegisterIndividualValidator : AbstractValidator<RegisterIndividualR
         RuleFor(x => x.DateOfBirth).ValidDateOfBirth();
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
         RuleFor(x => x.PhoneNumber).NotEmpty().PhoneNumber();
-        RuleFor(x => x.AdditionalPhoneNumber).PhoneNumber()
-            .When(x => !string.IsNullOrWhiteSpace(x.AdditionalPhoneNumber));
+        RuleFor(x => x.FollowerCount).InclusiveBetween(0, 2_000_000_000)
+            .When(x => x.FollowerCount.HasValue)
+            .WithMessage("Enter a valid number of followers or subscribers.");
         RuleFor(x => x.SocialMediaLink).Cascade(CascadeMode.Stop).NotEmpty().WithMessage("Enter your social media link.")
             .MaximumLength(300).HttpUrl();
         this.ValidArea(x => x.Province, x => x.District, x => x.LocalLevel);

@@ -46,7 +46,7 @@ const fields = [
   'province',
   'district',
   'localLevel',
-  'additionalPhoneNumber',
+  'followerCount',
   'password',
   'confirmPassword',
 ]
@@ -76,7 +76,7 @@ export function RegisterPage() {
       email: '',
       phoneNumber: '',
       socialMediaLink: '',
-      additionalPhoneNumber: '',
+      followerCount: '',
       province: '',
       district: '',
       localLevel: '',
@@ -103,7 +103,7 @@ export function RegisterPage() {
             gender: v.gender,
             dateOfBirth: v.dateOfBirth,
             socialMediaLink: v.socialMediaLink || null,
-            additionalPhoneNumber: v.additionalPhoneNumber || null,
+            followerCount: v.followerCount ? Number(v.followerCount) : null,
           })
       signIn(data)
       navigate('/feed', { replace: true })
@@ -112,7 +112,7 @@ export function RegisterPage() {
     }
   }, (invalid) => {
     // Never fail silently: if the only errors are on fields hidden for this account type, say so.
-    const visible = isCompany ? fields.filter((f) => !['gender', 'dateOfBirth', 'socialMediaLink', 'additionalPhoneNumber'].includes(f)) : fields.filter((f) => f !== 'companyName' && f !== 'registrationDocument')
+    const visible = isCompany ? fields.filter((f) => !['gender', 'dateOfBirth', 'socialMediaLink', 'followerCount'].includes(f)) : fields.filter((f) => f !== 'companyName' && f !== 'registrationDocument')
     const hidden = Object.keys(invalid).filter((k) => !visible.includes(k))
     setFormError(hidden.length && hidden.length === Object.keys(invalid).length ? 'Please check the form and try again.' : null)
   })
@@ -220,8 +220,8 @@ export function RegisterPage() {
             </Field>
             {!isCompany && (
               <>
-                <Field label="Additional number" htmlFor="additionalPhoneNumber" optional error={errors.additionalPhoneNumber?.message}>
-                  <Input id="additionalPhoneNumber" type="tel" {...register('additionalPhoneNumber')} aria-invalid={!!errors.additionalPhoneNumber} />
+                <Field label="Number of followers / subscribers" htmlFor="followerCount" optional error={errors.followerCount?.message}>
+                  <Input id="followerCount" type="text" inputMode="numeric" placeholder="e.g. 2500" {...register('followerCount')} aria-invalid={!!errors.followerCount} />
                 </Field>
                 <Field label="Social media link" htmlFor="socialMediaLink" error={errors.socialMediaLink?.message} hint="Facebook, Instagram, TikTok or similar. Start with https://">
                   <Input id="socialMediaLink" type="url" placeholder="https://facebook.com/you" {...register('socialMediaLink')} aria-invalid={!!errors.socialMediaLink} />
