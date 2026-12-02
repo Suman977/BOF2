@@ -2,7 +2,11 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { tokenStore } from './tokenStore'
 import type { AuthResponse, ProblemDetails } from './types'
 
-export const api = axios.create({ baseURL: '/api' })
+// Same-origin '/api' (proxied by Vercel) by default. Set VITE_API_URL (e.g. https://your-api.onrender.com/api) to call the API directly,
+// which skips Vercel's firewall/proxy limits. The API must then allow this site in its Cors:Origins setting.
+const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || '/api'
+
+export const api = axios.create({ baseURL: API_URL })
 
 api.interceptors.request.use((config) => {
   const token = tokenStore.get()?.accessToken
@@ -17,7 +21,7 @@ async function refreshAccessToken(): Promise<string | null> {
   const refreshToken = tokenStore.get()?.refreshToken
   if (!refreshToken) return null
   try {
-    const { data } = await axios.post<AuthResponse>('/api/auth/refresh', { refreshToken })
+    const { data } = await axios.post<AuthResponse>(`${API_URL}/auth/refresh`, { refreshToken })
     tokenStore.set(data)
     return data.accessToken
   } catch {
