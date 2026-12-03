@@ -21,6 +21,9 @@ public class Post
 
     /// <summary>One short video (up to 20 seconds).</summary>
     public string? VideoUrl { get; set; }
+
+    /// <summary>Advertisement posts: social media IDs the company mentioned.</summary>
+    public string? SocialMediaIds { get; set; }
     public GenderPreference GenderPreference { get; set; }
     public int MinimumNumber { get; set; }
     public decimal MaximumPayment { get; set; }

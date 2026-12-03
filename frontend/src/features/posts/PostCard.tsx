@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CheckCircle2, ClipboardList, Download, Hand, ImageIcon, Link2, ListChecks, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Send, Tag, Trash2, UserCheck, Users, VenusAndMars, Wallet } from 'lucide-react'
-import { Avatar, Badge, Button, ButtonLink, Card, ConfirmDialog, Dialog, Menu, MenuItem, MenuSeparator, Skeleton, Spinner, Textarea, toast } from '@/components/ui'
+import { CheckCircle2, ClipboardList, Download, Hand, Link2, ListChecks, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Send, Trash2, UserCheck, Users, VenusAndMars, Wallet } from 'lucide-react'
+import { Avatar, Badge, Button, ButtonLink, Card, ConfirmDialog, Dialog, Menu, MenuItem, MenuSeparator, Skeleton, Textarea, toast } from '@/components/ui'
 import { useApply } from '@/features/applications/api'
 import { ClaimPaymentDialog } from '@/features/applications/ClaimPaymentDialog'
 import { JobProgress } from '@/features/applications/JobProgress'
@@ -13,7 +13,8 @@ import { formatMoney, pluralize, timeAgo } from '@/lib/format'
 import type { Post } from '@/lib/types'
 import { useDeletePost } from './api'
 import { FeedbackSection } from './FeedbackSection'
-import { genderLabel, locationLabel, postOptionLabel, postTypeHasPayments, postTypeLabel } from './labels'
+import { displayTitle, genderLabel, locationLabel, postTypeHasPayments, postTypeLabel } from './labels'
+import { PostMedia } from './PostMedia'
 import { ReactionButton, ReactionSummary } from './ReactionBar'
 
 const LONG_TEXT = 320
@@ -54,11 +55,11 @@ export function PostCard({
   }
 
   const [downloading, setDownloading] = useState(false)
-  const downloadPhoto = async () => {
-    if (!post.mediaUrl) return
+  const downloadPhoto = async (url: string | null = post.mediaUrl) => {
+    if (!url) return
     setDownloading(true)
     try {
-      await downloadFile(post.mediaUrl, toFileName(post.title))
+      await downloadFile(url, toFileName(post.title))
     } catch {
       toast.error('Could not download the photo')
     } finally {
@@ -112,8 +113,7 @@ export function PostCard({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Badge tone="brand">{postTypeLabel(post.type)}</Badge>
-          {post.option && <Badge tone="amber">{postOptionLabel(post.option)}</Badge>}
+          {post.type === 'Type2' && <Badge tone="brand">{postTypeLabel(post.type, isIndividual)}</Badge>}
           {post.isClosed && <Badge tone="red">Closed</Badge>}
         </div>
         <Menu
@@ -128,7 +128,7 @@ export function PostCard({
             Copy link
           </MenuItem>
           {post.mediaUrl && (
-            <MenuItem icon={<Download className="size-4" />} onClick={downloadPhoto}>
+            <MenuItem icon={<Download className="size-4" />} onClick={() => downloadPhoto()}>
               Download photo
             </MenuItem>
           )}
@@ -150,9 +150,9 @@ export function PostCard({
 
       <div className="px-4 pt-3 sm:px-5">
         <h2 className="text-lg leading-snug font-bold">
-          {expanded ? post.title : (
+          {expanded ? displayTitle(post) : (
             <Link to={postUrl} className="hover:text-brand-700">
-              {post.title}
+              {displayTitle(post)}
             </Link>
           )}
         </h2>
@@ -168,40 +168,8 @@ export function PostCard({
 
       {/* Photo on the left, the requirement (the decision criteria) on the right. */}
       <div className={cn('mx-4 mt-4 grid gap-3 sm:mx-5', isCompact ? 'grid-cols-2' : 'sm:grid-cols-[minmax(0,1.2fr)_minmax(220px,0.8fr)]')}>
-        <div className="min-w-0 space-y-3">
-        {post.mediaUrl ? (
-          <div className="group relative overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
-            <img src={post.mediaUrl} alt="" loading="lazy" className="h-full max-h-72 min-h-40 w-full object-cover" />
-            {post.extraMediaUrls?.length > 0 && (
-              <div className="absolute inset-x-2 top-2 flex gap-1.5 overflow-x-auto">
-                {post.extraMediaUrls.map((url) => (
-                  <a key={url} href={url} target="_blank" rel="noreferrer" className="size-12 shrink-0 overflow-hidden rounded-lg ring-2 ring-white/80">
-                    <img src={url} alt="" loading="lazy" className="size-full object-cover" />
-                  </a>
-                ))}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={downloadPhoto}
-              disabled={downloading}
-              aria-label="Download photo"
-              title="Download photo"
-              className="absolute right-2 bottom-2 inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900/70 px-3 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-slate-900/85 disabled:opacity-60"
-            >
-              {downloading ? <Spinner className="size-4" /> : <Download className="size-4" />}
-              <span className="hidden sm:inline">Download</span>
-            </button>
-          </div>
-        ) : !post.videoUrl ? (
-          <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-50 to-accent-50 text-sm font-medium text-brand-700">
-            <ImageIcon className="size-6 text-brand-300" aria-hidden />
-            No photo
-          </div>
-        ) : null}
-        {post.videoUrl && (
-          <video src={post.videoUrl} controls playsInline preload="metadata" className="max-h-72 w-full rounded-xl bg-black ring-1 ring-slate-200" />
-        )}
+        <div className="min-w-0">
+          <PostMedia post={post} onDownload={downloadPhoto} downloading={downloading} />
         </div>
         <div className="flex flex-col">
           <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-brand-700">
@@ -209,20 +177,19 @@ export function PostCard({
             Requirement
           </h3>
           <dl className={cn('grid flex-1 gap-px overflow-hidden rounded-xl bg-slate-200/70 ring-1 ring-slate-200/70', isCompact ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-1')}>
-          {post.option && !isCompact && <Detail icon={<Tag className="size-4" />} label="Option" value={postOptionLabel(post.option)} />}
-          {!isCompact && <Detail icon={<Users className="size-4" />} label="Creators to pay" value={`${post.minimumNumber}+`} />}
-          {isCompact && <Detail icon={<MapPin className="size-4" />} label="Area" value={locationLabel(post)} />}
-          <Detail icon={<Wallet className="size-4" />} label={post.type === 'Type2' ? 'Price' : 'Max payment per creator'} value={formatMoney(post.maximumPayment)} highlight />
+          {!isCompact && <Detail icon={<Users className="size-4" />} label="Creators to pay" value={String(post.minimumNumber)} />}
+          <Detail icon={<Wallet className="size-4" />} label={isCompact ? 'Price' : 'Pay per creator'} value={formatMoney(post.maximumPayment)} highlight />
           {!isCompact && <Detail icon={<VenusAndMars className="size-4" />} label="Gender" value={genderLabel(post)} />}
-          {!isCompact && <Detail icon={<MapPin className="size-4" />} label="Area" value={locationLabel(post)} />}
-          {post.contactNumber && (post.type === 'Type2' ? (
+          {post.contactNumber && (isCompact ? (
             <Detail icon={<Phone className="size-4" />} label="Contact" value={post.contactNumber} href={`tel:${post.contactNumber.replace(/[\s-]/g, '')}`} />
           ) : (
-            <Detail icon={<Users className="size-4" />} label="Min followers / subscribers" value={Number(post.contactNumber).toLocaleString()} />
+            <Detail icon={<Users className="size-4" />} label="Min followers" value={/^[0-9]+$/.test(post.contactNumber) ? Number(post.contactNumber).toLocaleString() : post.contactNumber} />
           ))}
           {post.witnessContactNumber && (
-            <Detail icon={<UserCheck className="size-4" />} label={post.type === 'Type2' ? 'Delivery charge' : 'Preferred media'} value={post.type === 'Type2' && /^[0-9]+$/.test(post.witnessContactNumber) ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber} />
+            <Detail icon={<UserCheck className="size-4" />} label={isCompact ? 'Delivery charge' : 'Preferred media'} value={isCompact && /^[0-9]+$/.test(post.witnessContactNumber) ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber} />
           )}
+          {!isCompact && post.socialMediaIds && <Detail icon={<Link2 className="size-4" />} label="Social media ID" value={post.socialMediaIds} wrap />}
+          <Detail icon={<MapPin className="size-4" />} label="Target location" value={locationLabel(post)} wrap />
           </dl>
         </div>
       </div>
@@ -290,7 +257,7 @@ export function PostCard({
       <Dialog
         open={applyOpen}
         onClose={() => setApplyOpen(false)}
-        title={`Apply: ${post.title}`}
+        title={`Apply: ${displayTitle(post)}`}
         description={<>Your message and <Link className="font-semibold text-brand-600 hover:underline" to={`/u/${user?.id}`}>profile</Link> (with your phone number) go to {post.author.displayName}.</>}
         footer={<><Button variant="secondary" onClick={() => setApplyOpen(false)}>Cancel</Button><Button icon={<Send className="size-4" />} loading={apply.isPending} disabled={!applicationMessage.trim()} onClick={submitApplication}>Send application</Button></>}
       >
@@ -423,7 +390,7 @@ function ApplicantActions({ post, onApply }: { post: Post; onApply: () => void }
   )
 }
 
-function Detail({ icon, label, value, highlight, href }: { icon: ReactNode; label: string; value: string; highlight?: boolean; href?: string }) {
+function Detail({ icon, label, value, highlight, href, wrap }: { icon: ReactNode; label: string; value: string; highlight?: boolean; href?: string; wrap?: boolean }) {
   return (
     <div className="flex items-start gap-2.5 bg-slate-50 px-3 py-2.5">
       <span className={cn('mt-0.5', highlight ? 'text-accent-500' : 'text-brand-500')} aria-hidden>
@@ -431,7 +398,7 @@ function Detail({ icon, label, value, highlight, href }: { icon: ReactNode; labe
       </span>
       <div className="min-w-0">
         <dt className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">{label}</dt>
-        <dd className={cn('truncate text-sm font-semibold', highlight ? 'text-accent-700' : 'text-slate-900')} title={value}>
+        <dd className={cn(wrap ? 'break-words whitespace-pre-line' : 'truncate', 'text-sm font-semibold', highlight ? 'text-accent-700' : 'text-slate-900')} title={value}>
           {href ? (
             <a href={href} className="text-brand-700 hover:underline">
               {value}

@@ -17,15 +17,24 @@ const controlClass = cn(
 )
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { leading?: ReactNode }>(
-  ({ className, leading, ...props }, ref) =>
-    leading ? (
+  ({ className, leading, onWheel, ...rest }, ref) => {
+    const props: InputHTMLAttributes<HTMLInputElement> = {
+      ...rest,
+      // A focused number box changes its value when the page is scrolled over it (5000 silently becomes 4999): drop focus instead.
+      onWheel: (e) => {
+        if (rest.type === 'number') e.currentTarget.blur()
+        onWheel?.(e)
+      },
+    }
+    return leading ? (
       <div className="relative">
         <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">{leading}</span>
         <input ref={ref} {...props} className={cn(controlClass, 'pl-10', className)} />
       </div>
     ) : (
       <input ref={ref} {...props} className={cn(controlClass, className)} />
-    ),
+    )
+  },
 )
 Input.displayName = 'Input'
 

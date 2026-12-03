@@ -75,6 +75,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(p => p.GenderPreference).HasConversion<int>();
             e.Property(p => p.MediaUrl).HasMaxLength(500);
             e.Property(p => p.VideoUrl).HasMaxLength(500);
+            e.Property(p => p.SocialMediaIds).HasMaxLength(500);
             e.Property(p => p.MaximumPayment).HasPrecision(12, 2);
             e.Property(p => p.ContactNumber).HasMaxLength(20);
             e.Property(p => p.Province).HasMaxLength(50);

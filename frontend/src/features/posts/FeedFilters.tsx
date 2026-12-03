@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { Button, Input, Select } from '@/components/ui'
+import { useAuth } from '@/features/auth/AuthContext'
 import { useProvinces } from '@/features/locations/useProvinces'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { cn } from '@/lib/cn'
 import type { PostFilters, PostType } from '@/lib/types'
-import { postTypes } from './labels'
+import { postTypeLabel, postTypes } from './labels'
 
 /** Search box, type chips and location filters for the feed. Controlled by the page (URL state). */
 export function FeedFilters({ value, onChange }: { value: PostFilters; onChange: (filters: PostFilters) => void }) {
+  const { user } = useAuth()
   const { data: provinces = [] } = useProvinces()
   const [search, setSearch] = useState(value.search ?? '')
   const debouncedSearch = useDebouncedValue(search)
@@ -72,7 +74,7 @@ export function FeedFilters({ value, onChange }: { value: PostFilters; onChange:
 
       <div className="scrollbar-none flex items-center gap-2 overflow-x-auto pb-1">
         {typeChip(undefined, 'All posts')}
-        {postTypes.map((t) => typeChip(t.value, t.label))}
+        {postTypes.map((t) => typeChip(t.value, postTypeLabel(t.value, user?.accountType === 'Individual')))}
         {hasFilters && (
           <button
             type="button"

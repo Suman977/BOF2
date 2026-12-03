@@ -11,7 +11,9 @@ export const postTypes: { value: PostType; label: string; description: string; p
   { value: 'Type2', label: 'Sell Your Products', description: 'Second post category', payments: false },
 ]
 
-export const postTypeLabel = (type: PostType) => postTypes.find((t) => t.value === type)?.label ?? type
+/** Individuals are the buyers, so product posts read "Buy Products" for them. */
+export const postTypeLabel = (type: PostType, forIndividual = false) =>
+  forIndividual && type === 'Type2' ? 'Buy Products' : (postTypes.find((t) => t.value === type)?.label ?? type)
 
 /** Whether hired people claim payment and the company pays in the app for this type of post. */
 export const postTypeHasPayments = (type: PostType) => postTypes.find((t) => t.value === type)?.payments ?? true
@@ -27,7 +29,7 @@ export const defaultPostOption = postOptions.find((o) => !o.disabled)?.value
 
 export const postOptionLabel = (option: PostOption) => postOptions.find((o) => o.value === option)?.label ?? option
 
-/** Promotional activities a company can pick (several allowed). `short` is what gets saved in the post title (max 120 chars in total). */
+/** What a company asks creators to do (pick one). The full `label` is saved as the post title (max 120 chars). */
 export const promotionalActivities: { value: string; label: string; short: string }[] = [
   { value: '1', label: 'Visit Our Business Location & Create a Promotional Video', short: 'Location Video' },
   { value: '2', label: 'Create a Promotional Video Using Provided Photos and Videos', short: 'Promo Video' },
@@ -36,6 +38,14 @@ export const promotionalActivities: { value: string; label: string; short: strin
   { value: '5', label: 'Engage With Our Social Media Content (Like, Subscribe, and Comment using the provided links)', short: 'Social Engagement' },
   { value: '6', label: 'Promote Our Platform (Download Our App or Visit Our Website)', short: 'Platform Promotion' },
 ]
+
+/** The title to show: older advertisement posts saved short names, so expand those to the full wording. */
+export function displayTitle(post: Pick<Post, 'type' | 'title'>) {
+  if (post.type !== 'Type1') return post.title
+  const parts = post.title.split(',').map((p) => p.trim())
+  const matched = promotionalActivities.filter((a) => parts.includes(a.short))
+  return matched.length === parts.length ? matched.map((a) => a.label).join('; ') : post.title
+}
 
 export const reactions: { type: ReactionType; emoji: string; label: string }[] = [
   { type: 'Like', emoji: '👍', label: 'Like' },

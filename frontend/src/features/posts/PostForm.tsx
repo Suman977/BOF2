@@ -59,6 +59,8 @@ const schema = z
     witnessContactNumber: z.string().trim().min(1, 'This field is required'),
     minimumNumber: z.number('Enter a number').int('Whole numbers only').min(1, 'At least 1').max(10000, 'Too large').optional(),
     maximumPayment: z.number('Enter an amount').min(0, 'Cannot be negative').max(999_999_999, 'Too large'),
+    // Advertisement posts only; required there (see refine below).
+    socialMediaIds: z.string().trim().max(500, 'Keep it under 500 characters').optional(),
     isFromAnywhere: z.boolean(),
     province: z.string(),
     district: z.string(),
@@ -76,6 +78,7 @@ const schema = z
     path: ['witnessContactNumber'],
     message: 'Choose a preferred media',
   })
+  .refine((v) => v.type === 'Type2' || !!v.socialMediaIds, { path: ['socialMediaIds'], message: 'Enter your social media ID' })
   .refine((v) => v.type === 'Type2' || v.minimumNumber !== undefined, { path: ['minimumNumber'], message: 'Enter a number' })
 
 type Values = z.infer<typeof schema>
@@ -89,14 +92,15 @@ const fieldNames: (keyof Values)[] = [
   'witnessContactNumber',
   'minimumNumber',
   'maximumPayment',
+  'socialMediaIds',
   'isFromAnywhere',
   'province',
   'district',
   'localLevel',
 ]
 
-/** Multi-select dropdown: the chosen activities are saved as the post title. */
-function ActivityPicker({ selected, onChange, invalid }: { selected: string[]; onChange: (next: string[]) => void; invalid: boolean }) {
+/** Dropdown for one promotional activity; its full wording is saved as the post title. */
+function ActivityPicker({ value, onChange, invalid }: { value: string; onChange: (title: string) => void; invalid: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -105,9 +109,6 @@ function ActivityPicker({ selected, onChange, invalid }: { selected: string[]; o
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [open])
-
-  const toggle = (value: string) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value])
-  const summary = promotionalActivities.filter((a) => selected.includes(a.value)).map((a) => a.short).join(', ')
 
   return (
     <div ref={box} className="relative">
@@ -119,19 +120,24 @@ function ActivityPicker({ selected, onChange, invalid }: { selected: string[]; o
         aria-invalid={invalid}
         className={cn('flex min-h-10 w-full items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-left text-sm ring-1', invalid ? 'ring-red-300' : 'ring-slate-300')}
       >
-        <span className={cn('min-w-0', summary ? 'text-slate-900' : 'text-slate-400')}>{summary || 'Choose Your Promotional Activity'}</span>
+        <span className={cn('min-w-0', value ? 'text-slate-900' : 'text-slate-400')}>{value || 'Choose Your Promotional Activity'}</span>
         <ChevronDown className="size-4 shrink-0 text-slate-400" />
       </button>
       {open && (
-        <ul role="listbox" aria-multiselectable className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-slate-200">
+        <ul role="listbox" className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-slate-200">
           {promotionalActivities.map((a) => {
-            const on = selected.includes(a.value)
+            const on = value === a.label
             return (
               <li key={a.value} role="option" aria-selected={on}>
-                <button type="button" onClick={() => toggle(a.value)} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-800 hover:bg-slate-50">
-                  <span className={cn('mt-0.5 grid size-4 shrink-0 place-items-center rounded border', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300')}>
-                    {on && <Check className="size-3" />}
-                  </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(a.label)
+                    setOpen(false)
+                  }}
+                  className={cn('flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-slate-800 hover:bg-slate-50', on && 'bg-brand-50')}
+                >
+                  <span className="mt-0.5 grid size-4 shrink-0 place-items-center text-brand-600">{on && <Check className="size-4" />}</span>
                   {a.label}
                 </button>
               </li>
@@ -149,7 +155,7 @@ function PhotoThumb({ photo, onRemove }: { photo: Photo; onRemove: () => void })
   const preview = useObjectUrl(photo.file ?? null)
   return (
     <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200">
-      <img src={preview ?? photo.url} alt="Selected" className="size-full object-cover" />
+      <img src={preview ?? photo.url} alt="Selected" className="size-full bg-slate-900 object-contain" />
       <Button size="icon" variant="secondary" onClick={onRemove} aria-label="Remove image" className="absolute top-2 right-2 size-8">
         <X className="size-4" />
       </Button>
@@ -163,6 +169,7 @@ function toDefaults(post?: Post): Partial<Values> {
       option: defaultPostOption,
       contactNumber: '',
       witnessContactNumber: '',
+      socialMediaIds: '',
       isFromAnywhere: false,
       province: '',
       district: '',
@@ -174,11 +181,13 @@ function toDefaults(post?: Post): Partial<Values> {
   return {
     type: post.type,
     option: post.option ?? undefined,
-    title: post.title,
+    // Advertisement titles must be one of the activities; older multi/short titles have to be picked again.
+    title: post.type === 'Type1' && !promotionalActivities.some((a) => a.label === post.title) ? '' : post.title,
     requirement: post.requirement,
     gender: post.acceptsMale && post.acceptsFemale ? 'Both' : post.acceptsMale ? 'Male' : 'Female',
     contactNumber: post.contactNumber ?? '',
     witnessContactNumber: post.witnessContactNumber ?? '',
+    socialMediaIds: post.socialMediaIds ?? '',
     minimumNumber: post.minimumNumber,
     maximumPayment: post.maximumPayment,
     isFromAnywhere: post.isFromAnywhere,
@@ -223,15 +232,6 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
   const clearLocalLevel = useCallback(() => setValue('localLevel', ''), [setValue])
 
 
-  const [activities, setActivities] = useState<string[]>(() => {
-    const parts = (post?.title ?? '').split(',').map((s) => s.trim())
-    return promotionalActivities.filter((a) => parts.includes(a.short)).map((a) => a.value)
-  })
-  const changeActivities = (next: string[]) => {
-    const ordered = promotionalActivities.filter((a) => next.includes(a.value))
-    setActivities(ordered.map((a) => a.value))
-    setValue('title', ordered.map((a) => a.short).join(', '), { shouldValidate: true })
-  }
 
   const maxPhotos: number = 6
 
@@ -282,6 +282,7 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
     }
     form.append('contactNumber', values.contactNumber)
     form.append('witnessContactNumber', values.witnessContactNumber)
+    if (values.type === 'Type1' && values.socialMediaIds) form.append('socialMediaIds', values.socialMediaIds)
     form.append('maximumPayment', String(values.maximumPayment))
     form.append('isFromAnywhere', String(values.isFromAnywhere))
     if (!values.isFromAnywhere) {
@@ -376,9 +377,9 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
               <Input id="title" maxLength={120} placeholder="e.g. Handmade wool sweater" {...register('title')} aria-invalid={!!errors.title} />
             </Field>
           ) : (
-            <Field label="How Would You Like to Create It?" htmlFor="title" error={errors.title ? 'Choose at least one promotional activity' : undefined} hint="You can select more than one.">
+            <Field label="How Would You Like to Create It?" htmlFor="title" error={errors.title ? 'Choose a promotional activity' : undefined}>
               <input type="hidden" {...register('title')} />
-              <ActivityPicker selected={activities} onChange={changeActivities} invalid={!!errors.title} />
+              <ActivityPicker value={watch('title') ?? ''} onChange={(title) => setValue('title', title, { shouldValidate: true })} invalid={!!errors.title} />
             </Field>
           )}
           <Field
@@ -556,6 +557,9 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
                     </option>
                   ))}
                 </Select>
+              </Field>
+              <Field label="Your social media ID" htmlFor="socialMediaIds" error={errors.socialMediaIds?.message} hint="Mention your social media IDs or page links.">
+                <Textarea id="socialMediaIds" rows={3} maxLength={500} placeholder="e.g. Facebook: @yourpage, TikTok: @yourid" {...register('socialMediaIds')} aria-invalid={!!errors.socialMediaIds} />
               </Field>
             </>
           )}

@@ -369,14 +369,14 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("date_of_birth");
 
-                    b.Property<int?>("FollowerCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("follower_count");
-
                     b.Property<string>("District")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("district");
+
+                    b.Property<int?>("FollowerCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("follower_count");
 
                     b.Property<string>("Gender")
                         .IsRequired()
@@ -690,6 +690,10 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("district");
 
+                    b.Property<string>("ExtraMediaUrls")
+                        .HasColumnType("text")
+                        .HasColumnName("extra_media_urls");
+
                     b.Property<int>("GenderPreference")
                         .HasColumnType("integer")
                         .HasColumnName("gender_preference");
@@ -707,10 +711,6 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("maximum_payment");
-
-                    b.Property<string>("ExtraMediaUrls")
-                        .HasColumnType("text")
-                        .HasColumnName("extra_media_urls");
 
                     b.Property<string>("MediaUrl")
                         .HasMaxLength(500)
@@ -737,6 +737,11 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("requirement");
 
+                    b.Property<string>("SocialMediaIds")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("social_media_ids");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -753,14 +758,14 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<string>("WitnessContactNumber")
-                        .HasColumnType("text")
-                        .HasColumnName("witness_contact_number");
-
                     b.Property<string>("VideoUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("video_url");
+
+                    b.Property<string>("WitnessContactNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("witness_contact_number");
 
                     b.HasKey("Id")
                         .HasName("pk_posts");

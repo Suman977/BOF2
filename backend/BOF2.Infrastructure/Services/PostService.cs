@@ -202,6 +202,7 @@ public class PostService(
         post.MaximumPayment = request.MaximumPayment;
         post.ContactNumber = request.ContactNumber.Trim();
         post.WitnessContactNumber = request.WitnessContactNumber.Trim();
+        post.SocialMediaIds = isType2 || string.IsNullOrWhiteSpace(request.SocialMediaIds) ? null : request.SocialMediaIds.Trim();
         post.IsFromAnywhere = request.IsFromAnywhere;
         post.Province = request.IsFromAnywhere ? null : request.Province;
         post.District = request.IsFromAnywhere || string.IsNullOrWhiteSpace(request.District) ? null : request.District;
@@ -297,7 +298,7 @@ public class PostService(
             p.VideoUrl,
             p.GenderPreference.HasFlag(GenderPreference.Male),
             p.GenderPreference.HasFlag(GenderPreference.Female),
-            p.MinimumNumber, p.MaximumPayment, p.ContactNumber, p.WitnessContactNumber, p.IsFromAnywhere, p.Province, p.District, p.LocalLevel,
+            p.MinimumNumber, p.MaximumPayment, p.ContactNumber, p.WitnessContactNumber, p.SocialMediaIds, p.IsFromAnywhere, p.Province, p.District, p.LocalLevel,
             p.Requirement, p.CreatedAt, p.UpdatedAt,
             authors[p.AuthorId],
             reactionCounts[p.Id].ToDictionary(c => c.Type, c => c.Count),
