@@ -54,6 +54,8 @@ export interface Post {
   maximumPayment: number
   contactNumber: string | null
   witnessContactNumber: string | null
+  /** Advertisement posts: social media IDs the company mentioned. */
+  socialMediaIds: string | null
   isFromAnywhere: boolean
   province: string | null
   district: string | null
