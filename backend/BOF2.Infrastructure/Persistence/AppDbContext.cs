@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<WithdrawalRequest> Withdrawals => Set<WithdrawalRequest>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<Vacancy> Vacancies => Set<Vacancy>();
     public DbSet<VacancyApplication> VacancyApplications => Set<VacancyApplication>();
@@ -137,6 +138,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(a => a.ClaimDeclineReason).HasMaxLength(300);
             e.Property(a => a.ClaimAttachmentUrl).HasMaxLength(500);
             e.Property(a => a.ClaimAttachmentName).HasMaxLength(200);
+            e.Property(a => a.PayoutMethod).HasMaxLength(60);
+            e.Property(a => a.PayoutAccountName).HasMaxLength(100);
+            e.Property(a => a.PayoutAccountNumber).HasMaxLength(60);
+            e.Property(a => a.OrderTotal).HasPrecision(12, 2);
+        });
+
+        builder.Entity<Purchase>(e =>
+        {
+            e.HasOne(p => p.Application).WithOne(a => a.Purchase)
+                .HasForeignKey<Purchase>(p => p.ApplicationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(p => p.Buyer).WithMany().HasForeignKey(p => p.BuyerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(p => p.Seller).WithMany().HasForeignKey(p => p.SellerId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(p => p.Amount).HasPrecision(12, 2);
+            e.Property(p => p.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(p => p.PayoutMethod).HasMaxLength(60);
+            e.Property(p => p.PayoutAccountName).HasMaxLength(100);
+            e.Property(p => p.PayoutAccountNumber).HasMaxLength(60);
+            e.HasIndex(p => new { p.BuyerId, p.CreatedAt });
         });
 
         builder.Entity<PasswordResetCode>(e =>
@@ -153,6 +172,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(m => m.Sender).WithMany()
                 .HasForeignKey(m => m.SenderId).OnDelete(DeleteBehavior.Cascade);
             e.Property(m => m.Content).HasMaxLength(2000).IsRequired();
+            e.Property(m => m.AttachmentUrl).HasMaxLength(500);
+            e.Property(m => m.AttachmentName).HasMaxLength(200);
             e.HasIndex(m => new { m.ApplicationId, m.CreatedAt });
         });
 

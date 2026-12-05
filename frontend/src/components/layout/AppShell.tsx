@@ -8,7 +8,6 @@ import { useChatUnreadCount } from '@/features/chat/api'
 import { NotificationBell, UnreadBadge } from '@/features/notifications/NotificationBell'
 import { useInboxUnreadCount } from '@/features/inbox/api'
 import { useUnreadCount } from '@/features/notifications/api'
-import { COMPANY_PAYS_CLAIMS } from '@/features/applications/labels'
 import { postTypes } from '@/features/posts/labels'
 import { InstallBanner, InstallMenuItem, OfflineBanner } from '@/features/pwa/PwaUi'
 import { WalletCard } from '@/features/wallet/WalletCard'
@@ -358,7 +357,7 @@ function PendingApplicantsCard() {
   const tiles = [
     { count: pending, label: 'to review' },
     // { count: hired, label: `${paidType?.label ?? ''} hired, to pay` },
-    { count: hired, label: `${paidType?.label ?? ''} hired${COMPANY_PAYS_CLAIMS ? ', to pay' : ''}` },
+    { count: hired, label: `${paidType?.label ?? ''} hired` },
     { count: unpaidApplied, label: `${unpaidType?.label ?? ''} applied` },
   ]
   return (

@@ -11,9 +11,11 @@ export const postTypes: { value: PostType; label: string; description: string; p
   { value: 'Type2', label: 'Sell Your Products', description: 'Second post category', payments: false },
 ]
 
-/** Individuals are the buyers, so product posts read "Buy Products" for them. */
+/** Individuals see the posts from the other side: advertisements they can take on, and products they can buy. */
+const individualTypeLabels: Record<PostType, string> = { Type1: 'Available Advertisement', Type2: 'Buy Products' }
+
 export const postTypeLabel = (type: PostType, forIndividual = false) =>
-  forIndividual && type === 'Type2' ? 'Buy Products' : (postTypes.find((t) => t.value === type)?.label ?? type)
+  forIndividual ? individualTypeLabels[type] : (postTypes.find((t) => t.value === type)?.label ?? type)
 
 /** Whether hired people claim payment and the company pays in the app for this type of post. */
 export const postTypeHasPayments = (type: PostType) => postTypes.find((t) => t.value === type)?.payments ?? true

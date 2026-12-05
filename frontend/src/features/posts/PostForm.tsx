@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Check, ChevronDown, ImagePlus, Video, X } from 'lucide-react'
-import { Alert, Button, Card, Checkbox, Field, FieldError, FormSection, Input, Select, Textarea } from '@/components/ui'
+import { Alert, Button, Card, Checkbox, Field, FieldError, FormSection, Input, Textarea } from '@/components/ui'
 import { LocationFields } from '@/features/locations/LocationFields'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { shrinkImage } from '@/lib/image'
@@ -20,6 +20,8 @@ const genderOptions = [
 ] as const
 
 const preferredMedia = ['Facebook', 'TikTok', 'Instagram', 'WhatsApp', 'Other']
+/** Advertisement posts save the chosen media as one comma-separated value. */
+const splitMedia = (value: string) => value.split(',').map((m) => m.trim()).filter(Boolean)
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024
 const MAX_VIDEO_SECONDS = 20
@@ -55,8 +57,8 @@ const schema = z
     gender: z.enum(['Male', 'Female', 'Both'], 'Choose Male, Female or Both').optional(),
     // Type 1: minimum followers/subscribers (digits). Type 2: a phone number.
     contactNumber: z.string().trim().min(1, 'This field is required'),
-    // Type 1: preferred media (dropdown). Type 2: any number, digits only.
-    witnessContactNumber: z.string().trim().min(1, 'This field is required'),
+    // Type 1: preferred media (optional, any number of them). Type 2: delivery charge, digits only.
+    witnessContactNumber: z.string().trim(),
     minimumNumber: z.number('Enter a number').int('Whole numbers only').min(1, 'At least 1').max(10000, 'Too large').optional(),
     maximumPayment: z.number('Enter an amount').min(0, 'Cannot be negative').max(999_999_999, 'Too large'),
     // Advertisement posts only; required there (see refine below).
@@ -74,9 +76,9 @@ const schema = z
     path: ['contactNumber'],
     message: 'Enter a number',
   })
-  .refine((v) => v.type === 'Type2' ? /^[0-9]{1,20}$/.test(v.witnessContactNumber) : preferredMedia.includes(v.witnessContactNumber), {
+  .refine((v) => v.type !== 'Type2' || /^[0-9]{1,20}$/.test(v.witnessContactNumber), {
     path: ['witnessContactNumber'],
-    message: 'Choose a preferred media',
+    message: 'Enter a number',
   })
   .refine((v) => v.type === 'Type2' || !!v.socialMediaIds, { path: ['socialMediaIds'], message: 'Enter your social media ID' })
   .refine((v) => v.type === 'Type2' || v.minimumNumber !== undefined, { path: ['minimumNumber'], message: 'Enter a number' })
@@ -100,6 +102,32 @@ const fieldNames: (keyof Values)[] = [
 ]
 
 /** Dropdown for one promotional activity; its full wording is saved as the post title. */
+function MediaPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const chosen = splitMedia(value)
+  const toggle = (media: string) =>
+    onChange(preferredMedia.filter((m) => (m === media ? !chosen.includes(m) : chosen.includes(m))).join(', '))
+
+  return (
+    <div id="witnessContactNumber" role="group" aria-label="Prefer media" className="flex flex-wrap gap-2">
+      {preferredMedia.map((m) => {
+        const on = chosen.includes(m)
+        return (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={on}
+            onClick={() => toggle(m)}
+            className={cn('flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition', on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50')}
+          >
+            {on && <Check className="size-4" />}
+            {m}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function ActivityPicker({ value, onChange, invalid }: { value: string; onChange: (title: string) => void; invalid: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -281,7 +309,8 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
       form.append('minimumNumber', String(values.minimumNumber))
     }
     form.append('contactNumber', values.contactNumber)
-    form.append('witnessContactNumber', values.witnessContactNumber)
+    // Left out when empty (no preferred media chosen).
+    if (values.witnessContactNumber) form.append('witnessContactNumber', values.witnessContactNumber)
     if (values.type === 'Type1' && values.socialMediaIds) form.append('socialMediaIds', values.socialMediaIds)
     form.append('maximumPayment', String(values.maximumPayment))
     form.append('isFromAnywhere', String(values.isFromAnywhere))
@@ -548,15 +577,9 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
                   aria-invalid={!!errors.contactNumber}
                 />
               </Field>
-              <Field label="Prefer media" htmlFor="witnessContactNumber" error={errors.witnessContactNumber?.message}>
-                <Select id="witnessContactNumber" {...register('witnessContactNumber')} aria-invalid={!!errors.witnessContactNumber}>
-                  <option value="">Select social media</option>
-                  {preferredMedia.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </Select>
+              <Field label="Prefer media" htmlFor="witnessContactNumber" error={errors.witnessContactNumber?.message} hint="Optional. You can choose more than one.">
+                <input type="hidden" {...register('witnessContactNumber')} />
+                <MediaPicker value={watch('witnessContactNumber') ?? ''} onChange={(value) => setValue('witnessContactNumber', value, { shouldValidate: true })} />
               </Field>
               <Field label="Your social media ID" htmlFor="socialMediaIds" error={errors.socialMediaIds?.message} hint="Mention your social media IDs or page links.">
                 <Textarea id="socialMediaIds" rows={3} maxLength={500} placeholder="e.g. Facebook: @yourpage, TikTok: @yourid" {...register('socialMediaIds')} aria-invalid={!!errors.socialMediaIds} />

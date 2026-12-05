@@ -78,10 +78,14 @@ export interface Post {
 export interface MyApplication {
   id: string
   status: ApplicationStatus
-  /** Open payment claim waiting for the company; null when none. */
+  /** Open payment claim; null when none. */
   claimedAmount: number | null
+  /** Set once the company approved the claim; the admin pays it next. */
+  claimApprovedAt: string | null
   paidAmount: number
   claimDeclineReason: string | null
+  /** Product orders: the seller marked it delivered. */
+  deliveredAt: string | null
 }
 
 export type ApplicationKind = 'Apply' | 'Claim'
@@ -126,6 +130,16 @@ export interface Application {
   claimedAt: string | null
   claimAttachmentUrl: string | null
   claimAttachmentName: string | null
+  claimApprovedAt: string | null
+  /** Product orders: price + delivery charge; null when no price was set. */
+  orderAmount: number | null
+  /** Product orders paid from the wallet; null means cash on delivery. */
+  orderStatus: PurchaseStatus | null
+  deliveredAt: string | null
+  /** Where the applicant wants to be paid, given with the claim. */
+  payoutMethod: string | null
+  payoutAccountName: string | null
+  payoutAccountNumber: string | null
   /** Why the company turned down the last claim. Cleared when the applicant claims again. */
   claimDeclineReason: string | null
 }
@@ -136,6 +150,8 @@ export interface ApplicationMessage {
   content: string
   createdAt: string
   sender: Author
+  attachmentUrl: string | null
+  attachmentName: string | null
 }
 
 /** One conversation in Messages. Every application is a chat that starts with the application message. */
@@ -145,6 +161,9 @@ export interface ChatSummary {
   postTitle: string
   status: ApplicationStatus
   claimedAmount: number | null
+  claimApprovedAt: string | null
+  deliveredAt: string | null
+  postType: PostType
   /** The applicant (for companies) or the company (for individuals). */
   other: Author
   lastMessage: string
@@ -175,6 +194,12 @@ export type NotificationType =
   | 'PaymentClaimed'
   | 'Invitation'
   | 'ClaimDeclined'
+  | 'ClaimApproved'
+  | 'OrderPlaced'
+  | 'OrderAccepted'
+  | 'OrderDeclined'
+  | 'OrderDelivered'
+  | 'OrderCompleted'
 
 export interface AppNotification {
   id: string
@@ -213,7 +238,28 @@ export interface Withdrawal {
   user: Author
 }
 
+export type PurchaseStatus = 'Held' | 'Settled' | 'Refunded'
+
+export interface Purchase {
+  id: string
+  amount: number
+  status: PurchaseStatus
+  createdAt: string
+  buyer: Author
+  seller: Author
+  postId: string
+  postTitle: string
+  message: string
+  deliveredAt: string | null
+  /** The seller's bank or wallet; filled in the admin list only. */
+  payoutMethod: string | null
+  payoutAccountName: string | null
+  payoutAccountNumber: string | null
+}
+
 export interface Wallet {
+  totalSpent: number
+  purchases: Purchase[]
   balance: number
   totalEarned: number
   pendingWithdrawal: number

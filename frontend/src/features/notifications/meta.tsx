@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Banknote, BanknoteX, CircleCheckBig, CircleX, Hand, HandCoins, Mail, MessageCircleMore, UserPlus, Wallet } from 'lucide-react'
+import { Banknote, BanknoteX, CircleCheckBig, CircleX, Hand, HandCoins, Mail, MessageCircleMore, PackageCheck, PackageX, ShoppingBag, ThumbsUp, Truck, UserPlus, Wallet } from 'lucide-react'
 import type { NotificationType } from '@/lib/types'
 
 /**
@@ -10,9 +10,15 @@ export const notificationMeta: Record<NotificationType, { category: string; icon
   ApplicationReceived: { category: 'New applicant', icon: <UserPlus />, className: 'bg-brand-100 text-brand-700', action: 'Review' },
   ApplicationAccepted: { category: 'Hired', icon: <CircleCheckBig />, className: 'bg-emerald-100 text-emerald-700', action: 'Open job' },
   ApplicationRejected: { category: 'Not selected', icon: <CircleX />, className: 'bg-slate-200 text-slate-600', action: 'View' },
-  PaymentClaimed: { category: 'Payment claim', icon: <Hand />, className: 'bg-amber-100 text-amber-700', action: 'Pay or decline' },
+  PaymentClaimed: { category: 'Payment claim', icon: <Hand />, className: 'bg-amber-100 text-amber-700', action: 'Review claim' },
   ClaimDeclined: { category: 'Claim declined', icon: <CircleX />, className: 'bg-red-100 text-red-700', action: 'Fix and claim again' },
-  PaymentReceived: { category: 'Payment received', icon: <HandCoins />, className: 'bg-emerald-100 text-emerald-700', action: 'Open wallet' },
+  ClaimApproved: { category: 'Claim approved', icon: <ThumbsUp />, className: 'bg-emerald-100 text-emerald-700', action: 'Open job' },
+  PaymentReceived: { category: 'Money', icon: <HandCoins />, className: 'bg-emerald-100 text-emerald-700', action: 'View' },
+  OrderPlaced: { category: 'New order', icon: <ShoppingBag />, className: 'bg-brand-100 text-brand-700', action: 'Accept or decline' },
+  OrderAccepted: { category: 'Order accepted', icon: <CircleCheckBig />, className: 'bg-emerald-100 text-emerald-700', action: 'Track order' },
+  OrderDeclined: { category: 'Order cancelled', icon: <PackageX />, className: 'bg-red-100 text-red-700', action: 'View order' },
+  OrderDelivered: { category: 'Order delivered', icon: <Truck />, className: 'bg-amber-100 text-amber-700', action: 'Open order' },
+  OrderCompleted: { category: 'Order completed', icon: <PackageCheck />, className: 'bg-emerald-100 text-emerald-700', action: 'View order' },
   NewMessage: { category: 'Message', icon: <MessageCircleMore />, className: 'bg-sky-100 text-sky-700', action: 'Reply' },
   WithdrawalRequested: { category: 'Withdrawal request', icon: <Wallet />, className: 'bg-accent-100 text-accent-700', action: 'Verify' },
   WithdrawalPaid: { category: 'Withdrawal done', icon: <Banknote />, className: 'bg-emerald-100 text-emerald-700', action: 'Open wallet' },

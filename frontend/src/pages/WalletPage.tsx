@@ -75,6 +75,32 @@ export function WalletPage() {
             )}
           </Section>
 
+          <Section title="Products bought">
+            {w.purchases.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-slate-500">Nothing bought yet. Use your balance on Buy Products posts.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {w.purchases.map((x) => (
+                  <Row
+                    key={x.id}
+                    icon={<ArrowUpRight className="size-4 text-slate-500" />}
+                    title={<>Bought from {x.seller.displayName}</>}
+                    subtitle={
+                      <>
+                        <Link to={`/posts/${x.postId}`} className="hover:underline">
+                          {x.postTitle}
+                        </Link>{' '}
+                        · {formatDate(x.createdAt)}
+                        {x.status === 'Refunded' ? ' · refunded' : x.deliveredAt ? ' · delivered' : ' · waiting for delivery'}
+                      </>
+                    }
+                    amount={<span className={x.status === 'Refunded' ? 'text-slate-400 line-through' : 'text-slate-900'}>−{formatMoney(x.amount)}</span>}
+                  />
+                ))}
+              </ul>
+            )}
+          </Section>
+
           <Section title="Withdrawals">
             {w.withdrawals.length === 0 ? (
               <p className="px-5 py-6 text-sm text-slate-500">No withdrawals yet.</p>

@@ -22,6 +22,23 @@ public class PostApplication
     public string? ClaimNote { get; set; }
     public DateTime? ClaimedAt { get; set; }
 
+    /// <summary>When the company approved the open claim. Only then does it go to the admin to be paid.</summary>
+    public DateTime? ClaimApprovedAt { get; set; }
+
+    /// <summary>Where the applicant wants to be paid (bank or mobile wallet), given with the claim.</summary>
+    public string? PayoutMethod { get; set; }
+    public string? PayoutAccountName { get; set; }
+    public string? PayoutAccountNumber { get; set; }
+
+    /// <summary>Product orders: price + delivery charge when ordered. Null when no price was set.</summary>
+    public decimal? OrderTotal { get; set; }
+
+    /// <summary>Product orders: when the seller marked it delivered. The buyer then confirms receipt (Completed).</summary>
+    public DateTime? DeliveredAt { get; set; }
+
+    /// <summary>Product orders paid from the wallet; null means cash on delivery.</summary>
+    public Purchase? Purchase { get; set; }
+
     public string? ClaimAttachmentUrl { get; set; }
     public string? ClaimAttachmentName { get; set; }
 

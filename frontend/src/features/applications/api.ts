@@ -5,6 +5,7 @@ import { walletKeys } from '@/features/wallet/api'
 import { api } from '@/lib/api'
 import type { Application, ApplicationKind, ApplicationMessage, ApplicationPost, ApplicationStatus, PagedResult, PostType } from '@/lib/types'
 import type { ApplicationStage } from './labels'
+import type { Payout } from './PayoutFields'
 
 export const applicationKeys = {
   all: ['applications'] as const,
@@ -28,6 +29,8 @@ export interface ApplicationSummary {
   new: number
   hired: number
   claimed: number
+  approved: number
+  delivered: number
   paid: number
   declined: number
 }
@@ -68,10 +71,11 @@ export function useApplication(id: string | null | undefined) {
 export function useApply(postId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: { kind: ApplicationKind; message?: string }) =>
+    mutationFn: async (payload: { kind: ApplicationKind; message?: string; payFromWallet?: boolean }) =>
       (await api.post<Application>(`/posts/${postId}/applications`, payload)).data,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: applicationKeys.all })
+      void queryClient.invalidateQueries({ queryKey: walletKeys.all })
       return queryClient.invalidateQueries({ queryKey: postKeys.all })
     },
   })
@@ -84,6 +88,9 @@ export function useApply(postId: string) {
 function useSyncApplication() {
   const queryClient = useQueryClient()
   return (updated: Application) => {
+    // Most steps also write a chat message.
+    void queryClient.invalidateQueries({ queryKey: applicationKeys.messages(updated.id) })
+    void queryClient.invalidateQueries({ queryKey: chatKeys.list })
     queryClient.setQueryData(applicationKeys.detail(updated.id), updated)
     queryClient.setQueriesData<PagedResult<Application>>({ queryKey: ['applications', 'list'] }, (data) =>
       data ? { ...data, items: data.items.map((a) => (a.id === updated.id ? updated : a)) } : data,
@@ -102,13 +109,39 @@ export function useSetApplicationStatus() {
   })
 }
 
+/** Product orders. delivered: the seller; received and cancel: the buyer. */
+export function useOrderAction() {
+  const sync = useSyncApplication()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, action, payout }: { id: string; action: 'delivered' | 'received' | 'cancel'; payout?: Payout }) =>
+      (await api.post<Application>(`/applications/${id}/order/${action}`, payout ?? {})).data,
+    onSuccess: (application) => {
+      sync(application)
+      void queryClient.invalidateQueries({ queryKey: walletKeys.all })
+      return queryClient.invalidateQueries({ queryKey: postKeys.all })
+    },
+  })
+}
+
+export interface ClaimInput {
+  id: string
+  amount: number
+  note?: string
+  proof?: File | null
+  payoutMethod: string
+  payoutAccountName: string
+  payoutAccountNumber: string
+}
+
 export function useClaimPayment() {
   const sync = useSyncApplication()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, amount, note, proof }: { id: string; amount: number; note?: string; proof?: File | null }) => {
+    mutationFn: async ({ id, amount, note, proof, ...payout }: ClaimInput) => {
       const form = new FormData()
       form.append('amount', String(amount))
+      for (const [key, value] of Object.entries(payout)) form.append(key, value)
       if (note) form.append('note', note)
       if (proof) form.append('proof', proof)
       return (await api.post<Application>(`/applications/${id}/claim`, form)).data
@@ -130,6 +163,15 @@ export function usePayApplicant() {
       sync(application)
       return queryClient.invalidateQueries({ queryKey: walletKeys.all })
     },
+  })
+}
+
+/** Company: approve a claim so the admin can pay it. */
+export function useApproveClaim() {
+  const sync = useSyncApplication()
+  return useMutation({
+    mutationFn: async (id: string) => (await api.post<Application>(`/applications/${id}/claim/approve`)).data,
+    onSuccess: sync,
   })
 }
 

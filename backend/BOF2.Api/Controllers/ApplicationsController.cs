@@ -32,6 +32,19 @@ public class ApplicationsController(IApplicationService applications) : Controll
     public Task<ApplicationDto> SetStatus(Guid id, UpdateApplicationStatusRequest request, CancellationToken ct) =>
         applications.UpdateStatusAsync(id, request, ct);
 
+    [HttpPost("{id:guid}/order/delivered")]
+    [Authorize(Roles = Roles.Company)]
+    public Task<ApplicationDto> Delivered(Guid id, DeliveredRequest request, CancellationToken ct) =>
+        applications.MarkDeliveredAsync(id, request, ct);
+
+    [HttpPost("{id:guid}/order/received")]
+    [Authorize(Roles = Roles.Individual)]
+    public Task<ApplicationDto> Received(Guid id, CancellationToken ct) => applications.ConfirmReceivedAsync(id, ct);
+
+    [HttpPost("{id:guid}/order/cancel")]
+    [Authorize(Roles = Roles.Individual)]
+    public Task<ApplicationDto> CancelOrder(Guid id, CancellationToken ct) => applications.CancelOrderAsync(id, ct);
+
     [HttpGet("{id:guid}/messages")]
     public Task<IReadOnlyList<ApplicationMessageDto>> Messages(Guid id, CancellationToken ct) =>
         applications.ListMessagesAsync(id, ct);
@@ -49,6 +62,10 @@ public class ApplicationsController(IApplicationService applications) : Controll
     [RequestSizeLimit(6 * 1024 * 1024)]
     public Task<ApplicationDto> Claim(Guid id, [FromForm] ClaimPaymentRequest request, IFormFile? proof, CancellationToken ct) =>
         proof.WithUploadAsync(upload => applications.ClaimAsync(id, request, upload, ct));
+
+    [HttpPost("{id:guid}/claim/approve")]
+    [Authorize(Roles = Roles.Company)]
+    public Task<ApplicationDto> ApproveClaim(Guid id, CancellationToken ct) => applications.ApproveClaimAsync(id, ct);
 
     [HttpPost("{id:guid}/claim/decline")]
     [Authorize(Roles = Roles.Company + "," + Roles.Admin)]

@@ -76,4 +76,4 @@ public record PostDto(
     bool IsClosed,
     MyApplicationDto? MyApplication);
 
-public record MyApplicationDto(Guid Id, ApplicationStatus Status, decimal? ClaimedAmount, decimal PaidAmount, string? ClaimDeclineReason);
+public record MyApplicationDto(Guid Id, ApplicationStatus Status, decimal? ClaimedAmount, decimal PaidAmount, string? ClaimDeclineReason, DateTime? ClaimApprovedAt, DateTime? DeliveredAt);

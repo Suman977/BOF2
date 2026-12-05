@@ -181,6 +181,8 @@ public class PostService(
 
         if (await db.Payments.AnyAsync(p => p.Application.PostId == id, ct))
             throw new ForbiddenException("This post has payments recorded against it, so it can't be deleted.");
+        if (await db.Purchases.AnyAsync(p => p.Application.PostId == id && p.Status != PurchaseStatus.Refunded, ct))
+            throw new ForbiddenException("This product has paid orders, so it can't be deleted. Decline the open orders first.");
 
         db.Posts.Remove(post);
         await db.SaveChangesAsync(ct);
@@ -287,7 +289,7 @@ public class PostService(
                 .Select(a => new
                 {
                     a.PostId,
-                    Summary = new MyApplicationDto(a.Id, a.Status, a.ClaimedAmount, a.Payments.Sum(x => (decimal?)x.Amount) ?? 0, a.ClaimDeclineReason),
+                    Summary = new MyApplicationDto(a.Id, a.Status, a.ClaimedAmount, a.Payments.Sum(x => (decimal?)x.Amount) ?? 0, a.ClaimDeclineReason, a.ClaimApprovedAt, a.DeliveredAt),
                 })
                 .ToDictionaryAsync(a => a.PostId, a => a.Summary, ct)
             : [];

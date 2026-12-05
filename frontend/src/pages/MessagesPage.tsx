@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BriefcaseBusiness, MessagesSquare } from 'lucide-react'
 import { Alert, Avatar, Button, ButtonLink, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui'
-import { stageMeta, stageOf } from '@/features/applications/labels'
+import { stageMetaOf } from '@/features/applications/labels'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useChats } from '@/features/chat/api'
 import { ChatThread } from '@/features/chat/ChatThread'
@@ -107,7 +107,7 @@ function ChatList({ activeId }: { activeId?: string }) {
 
 function ChatRow({ chat: c, active }: { chat: ChatSummary; active: boolean }) {
   const { canPost } = useAuth()
-  const stage = stageMeta[stageOf(c)]
+  const stage = stageMetaOf(c)
   const unread = c.unread > 0
 
   return (
