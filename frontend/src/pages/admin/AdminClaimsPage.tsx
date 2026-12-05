@@ -4,8 +4,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Banknote, Building2, HandCoins, Phone, X } from 'lucide-react'
 import { Alert, Avatar, Badge, Button, Card, EmptyState, Spinner } from '@/components/ui'
 import { adminKeys, useAdminStats } from '@/features/admin/api'
+import { AdminOrders } from '@/features/wallet/AdminOrders'
 import { useApplications } from '@/features/applications/api'
 import { ClaimProofLink, DeclineClaimDialog, PayDialog } from '@/features/applications/ApplicationCard'
+import { PayoutBox } from '@/features/applications/PayoutBox'
 import type { ApplicationStage } from '@/features/applications/labels'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { getErrorMessage } from '@/lib/api'
@@ -14,14 +16,14 @@ import { formatMoney, timeAgo } from '@/lib/format'
 import type { Application } from '@/lib/types'
 
 const tabs: { stage: ApplicationStage; label: string }[] = [
-  { stage: 'Claimed', label: 'To pay' },
+  { stage: 'Approved', label: 'To pay' },
   { stage: 'Paid', label: 'Paid' },
 ]
 
-/** Payment claims from hired individuals, across every company's jobs. The admin checks the proof and pays or declines. */
+/** Payment claims from hired individuals, across every company's jobs. Only claims the company approved arrive here; the admin pays or declines them. */
 export function AdminClaimsPage() {
   useDocumentTitle('Payment claims · Admin')
-  const [stage, setStage] = useState<ApplicationStage>('Claimed')
+  const [stage, setStage] = useState<ApplicationStage>('Approved')
   const [page, setPage] = useState(1)
   const stats = useAdminStats().data
   const list = useApplications({ stage, page })
@@ -60,7 +62,7 @@ export function AdminClaimsPage() {
               )}
             >
               {t.label}
-              {t.stage === 'Claimed' && !!stats?.pendingClaims && (
+              {t.stage === 'Approved' && !!stats?.pendingClaims && (
                 <span className={cn('ml-1.5 rounded-full px-1.5 text-xs tabular-nums', stage === t.stage ? 'bg-white/20' : 'bg-accent-500 text-white')}>
                   {stats.pendingClaims}
                 </span>
@@ -80,8 +82,8 @@ export function AdminClaimsPage() {
         ) : data.items.length === 0 ? (
           <EmptyState
             icon={<HandCoins className="size-6" />}
-            title={stage === 'Claimed' ? 'No claims waiting' : 'Nothing paid yet'}
-            description={stage === 'Claimed' ? 'When a hired person claims payment for a job, it shows up here.' : 'Paid claims show up here.'}
+            title={stage === 'Approved' ? 'No claims waiting' : 'Nothing paid yet'}
+            description={stage === 'Approved' ? 'Claims show up here after the company approves them.' : 'Paid claims show up here.'}
           />
         ) : (
           <ul className="divide-y divide-slate-100">
@@ -107,6 +109,8 @@ export function AdminClaimsPage() {
           </div>
         )}
       </Card>
+
+      <AdminOrders />
     </div>
   )
 }
@@ -127,7 +131,7 @@ function ClaimRow({ application: a }: { application: Application }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="font-semibold text-slate-900">{a.applicant.fullName}</p>
-            {paid ? <Badge tone="green">Paid</Badge> : <Badge tone="amber">Claimed</Badge>}
+            {paid ? <Badge tone="green">Paid</Badge> : <Badge tone="amber">Approved by company</Badge>}
           </div>
           <p className="mt-0.5 truncate text-sm text-slate-600">
             <Link to={`/posts/${a.postId}`} className="font-medium hover:text-brand-700 hover:underline">
@@ -151,6 +155,11 @@ function ClaimRow({ application: a }: { application: Application }) {
         <p className={cn('shrink-0 text-right font-display text-lg font-extrabold tabular-nums', paid ? 'text-emerald-700' : 'text-accent-600')}>
           {formatMoney(paid ? a.paidAmount : (a.claimedAmount ?? 0))}
         </p>
+      </div>
+
+      <div className="mt-3">
+        <PayoutBox method={a.payoutMethod} name={a.payoutAccountName} number={a.payoutAccountNumber} />
+        {!paid && !a.payoutMethod && <p className="mt-1 text-xs text-slate-500">Use “Decline claim” and ask them to claim again with their details.</p>}
       </div>
 
       {!paid && (

@@ -14,5 +14,11 @@ public enum NotificationType
     Invitation = 10,
     ClaimDeclined = 11,
     VacancyApplicationAccepted = 12,
-    VacancyApplicationRejected = 13
+    VacancyApplicationRejected = 13,
+    ClaimApproved = 14,
+    OrderPlaced = 15,
+    OrderAccepted = 16,
+    OrderDeclined = 17,
+    OrderDelivered = 18,
+    OrderCompleted = 19
 }

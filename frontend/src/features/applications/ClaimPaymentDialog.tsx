@@ -6,6 +6,7 @@ import { getErrorMessage, getProblem } from '@/lib/api'
 import { formatMoney } from '@/lib/format'
 import { shrinkImage } from '@/lib/image'
 import { useClaimPayment } from './api'
+import { PayoutFields, usePayout } from './PayoutFields'
 
 const MAX_PROOF_BYTES = 5 * 1024 * 1024
 const PROOF_TYPES = 'image/jpeg,image/png,image/webp,image/gif,application/pdf'
@@ -38,6 +39,7 @@ export function ClaimPaymentDialog({
   const proofInput = useRef<HTMLInputElement>(null)
   const proofPreview = useObjectUrl(proof?.type.startsWith('image/') ? proof : null)
   const [error, setError] = useState<string>()
+  const payout = usePayout()
   const value = Number(amount)
   const tooMuch = maxAmount > 0 && value > maxAmount
 
@@ -53,16 +55,16 @@ export function ClaimPaymentDialog({
   const submit = () => {
     setError(undefined)
     claim.mutate(
-      { id: applicationId, amount: value, note: note.trim() || undefined, proof },
+      { id: applicationId, amount: value, note: note.trim() || undefined, proof, ...payout.value },
       {
         onSuccess: () => {
-          toast.success(`Claim sent. ${companyName} will pay ${formatMoney(value)} to your wallet.`)
+          toast.success(`Claim sent to ${companyName} for approval.`)
           onClose()
         },
         onError: (e) => {
           const errors = getProblem(e)?.errors
           if (errors?.Proof?.[0]) setProofError(errors.Proof[0])
-          else setError(errors?.Amount?.[0] ?? getErrorMessage(e))
+          else setError(errors?.Amount?.[0] ?? errors?.PayoutMethod?.[0] ?? errors?.PayoutAccountName?.[0] ?? errors?.PayoutAccountNumber?.[0] ?? getErrorMessage(e))
         },
       },
     )
@@ -80,7 +82,7 @@ export function ClaimPaymentDialog({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="accent" loading={claim.isPending} disabled={!(value > 0) || tooMuch} onClick={submit}>
+          <Button variant="accent" loading={claim.isPending} disabled={!(value > 0) || tooMuch || !proof || !payout.ready} onClick={submit}>
             Claim {value > 0 ? formatMoney(value) : ''}
           </Button>
         </>
@@ -120,7 +122,7 @@ export function ClaimPaymentDialog({
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
-        <Field label="Photo or file of the work" htmlFor={`claim-proof-${applicationId}`} optional error={proofError} hint={proof ? undefined : 'A photo of the finished work, a receipt or a PDF. Max 5 MB.'}>
+        <Field label="Photo or file of the work (proof)" htmlFor={`claim-proof-${applicationId}`} error={proofError} hint={proof ? undefined : 'A photo of the finished work, a receipt or a PDF. Max 5 MB.'}>
           {proof ? (
             <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-2 ring-1 ring-slate-200">
               {proofPreview ? (
@@ -156,9 +158,10 @@ export function ClaimPaymentDialog({
             }}
           />
         </Field>
+        <PayoutFields id={applicationId} payout={payout} />
         <p className="flex gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          The company pays exactly this amount, once. If it’s wrong they will decline and tell you why, and you can claim again.
+          First {companyName} checks your proof and approves. Then the admin pays this amount into your wallet. If it’s declined you’ll be told why and can claim again.
         </p>
       </div>
     </Dialog>

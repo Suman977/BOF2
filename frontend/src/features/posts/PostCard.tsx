@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CheckCircle2, ClipboardList, Download, Hand, Link2, ListChecks, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Send, Trash2, UserCheck, Users, VenusAndMars, Wallet } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Download, Hand, Link2, ListChecks, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Send, Trash2, Truck, UserCheck, Users, VenusAndMars, Wallet } from 'lucide-react'
 import { Avatar, Badge, Button, ButtonLink, Card, ConfirmDialog, Dialog, Menu, MenuItem, MenuSeparator, Skeleton, Textarea, toast } from '@/components/ui'
 import { useApply } from '@/features/applications/api'
+import { useWallet } from '@/features/wallet/api'
 import { ClaimPaymentDialog } from '@/features/applications/ClaimPaymentDialog'
 import { JobProgress } from '@/features/applications/JobProgress'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -77,18 +78,26 @@ export function PostCard({
       onError: (error) => toast.error(getErrorMessage(error)),
     })
 
-  const submitApplication = () => {
-    const message = applicationMessage.trim()
-    if (!message) return
+  // Product orders can be paid with wallet money (price + delivery charge).
+  const orderTotal = post.maximumPayment + (/^[0-9]+$/.test(post.witnessContactNumber ?? '') ? Number(post.witnessContactNumber) : 0)
+  const wallet = useWallet(applyOpen && isCompact && isIndividual)
+  const balance = wallet.data?.balance ?? 0
+  const canPay = orderTotal > 0 && balance >= orderTotal
+
+  const submitApplication = (payFromWallet = false) => {
+    const text = applicationMessage.trim()
+    if (!text) return
+    // Product orders send the buyer's delivery location to the seller.
+    const message = isCompact ? `Delivery location: ${text}` : text
     apply.mutate(
-      { kind: 'Apply', message },
+      { kind: 'Apply', message, payFromWallet },
       {
         onSuccess: () => {
           setApplicationMessage('')
           setApplyOpen(false)
-          toast.success('Application sent. The company has been notified.')
+          toast.success(payFromWallet ? `Paid ${formatMoney(orderTotal)} from your wallet. The seller has been notified.` : isCompact ? 'Cash on delivery order sent. The seller has been notified.' : 'Application sent. The company has been notified.')
         },
-        onError: (error) => toast.error(getProblem(error)?.errors?.Message?.[0] ?? getErrorMessage(error)),
+        onError: (error) => toast.error(getProblem(error)?.errors?.Wallet?.[0] ?? getProblem(error)?.errors?.Message?.[0] ?? getErrorMessage(error)),
       },
     )
   }
@@ -113,7 +122,7 @@ export function PostCard({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {post.type === 'Type2' && <Badge tone="brand">{postTypeLabel(post.type, isIndividual)}</Badge>}
+          {(post.type === 'Type2' || isIndividual) && <Badge tone="brand">{postTypeLabel(post.type, isIndividual)}</Badge>}
           {post.isClosed && <Badge tone="red">Closed</Badge>}
         </div>
         <Menu
@@ -186,7 +195,7 @@ export function PostCard({
             <Detail icon={<Users className="size-4" />} label="Min followers" value={/^[0-9]+$/.test(post.contactNumber) ? Number(post.contactNumber).toLocaleString() : post.contactNumber} />
           ))}
           {post.witnessContactNumber && (
-            <Detail icon={<UserCheck className="size-4" />} label={isCompact ? 'Delivery charge' : 'Preferred media'} value={isCompact && /^[0-9]+$/.test(post.witnessContactNumber) ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber} />
+            <Detail icon={<UserCheck className="size-4" />} wrap={!isCompact} label={isCompact ? 'Delivery charge' : 'Preferred media'} value={isCompact && /^[0-9]+$/.test(post.witnessContactNumber) ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber} />
           )}
           {!isCompact && post.socialMediaIds && <Detail icon={<Link2 className="size-4" />} label="Social media ID" value={post.socialMediaIds} wrap />}
           <Detail icon={<MapPin className="size-4" />} label="Target location" value={locationLabel(post)} wrap />
@@ -257,16 +266,29 @@ export function PostCard({
       <Dialog
         open={applyOpen}
         onClose={() => setApplyOpen(false)}
-        title={`Apply: ${displayTitle(post)}`}
-        description={<>Your message and <Link className="font-semibold text-brand-600 hover:underline" to={`/u/${user?.id}`}>profile</Link> (with your phone number) go to {post.author.displayName}.</>}
-        footer={<><Button variant="secondary" onClick={() => setApplyOpen(false)}>Cancel</Button><Button icon={<Send className="size-4" />} loading={apply.isPending} disabled={!applicationMessage.trim()} onClick={submitApplication}>Send application</Button></>}
+        title={`${isCompact ? 'Buy' : 'Apply'}: ${displayTitle(post)}`}
+        description={<>Your {isCompact ? 'delivery location' : 'message'} and <Link className="font-semibold text-brand-600 hover:underline" to={`/u/${user?.id}`}>profile</Link> (with your phone number) go to {post.author.displayName}.</>}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setApplyOpen(false)}>Cancel</Button>
+            {isCompact ? (
+              <>
+                <Button variant="secondary" icon={<Truck className="size-4" />} disabled={!applicationMessage.trim() || apply.isPending} onClick={() => submitApplication(false)}>Cash on delivery</Button>
+                <Button variant="accent" icon={<Wallet className="size-4" />} loading={apply.isPending} disabled={!applicationMessage.trim() || !canPay} onClick={() => submitApplication(true)}>Pay Now</Button>
+              </>
+            ) : (
+              <Button icon={<Send className="size-4" />} loading={apply.isPending} disabled={!applicationMessage.trim()} onClick={() => submitApplication()}>Send application</Button>
+            )}
+          </>
+        }
       >
         <div className="space-y-4">
           {/* The job at a glance, so people know what they're applying for. */}
-          <dl className={cn('grid gap-px overflow-hidden rounded-xl bg-slate-200/70 text-center ring-1 ring-slate-200/70', isCompact ? 'grid-cols-2' : 'grid-cols-3')}>
+          <dl className={cn('grid gap-px overflow-hidden rounded-xl bg-slate-200/70 text-center ring-1 ring-slate-200/70', 'grid-cols-3')}>
             {[
               { label: post.type === 'Type2' ? 'Price' : 'Pays up to', value: post.maximumPayment > 0 ? formatMoney(post.maximumPayment) : 'Not set' },
               ...(isCompact ? [] : [{ label: post.type === 'Type2' ? 'People needed' : 'Creators to pay', value: `${post.minimumNumber}+` }]),
+              ...(isCompact ? [{ label: 'Delivery charge', value: /^[0-9]+$/.test(post.witnessContactNumber ?? '') ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber || 'Not set' }] : []),
               { label: 'Area', value: locationLabel(post) },
             ].map((d) => (
               <div key={d.label} className="bg-slate-50 px-2 py-2">
@@ -276,28 +298,37 @@ export function PostCard({
             ))}
           </dl>
 
-          <div>
-            <label htmlFor={`application-${post.id}`} className="mb-2 block text-sm font-medium text-slate-700">A short message for the company</label>
-            <Textarea id={`application-${post.id}`} rows={4} maxLength={1500} placeholder="Introduce yourself: your experience, when you can start, and why you're a good fit…" value={applicationMessage} onChange={(event) => setApplicationMessage(event.target.value)} />
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-slate-500">Quick start:</span>
-              {['I can start right away.', 'I have done this kind of work before.', 'I live nearby and can travel easily.'].map((line) => (
-                <button
-                  key={line}
-                  type="button"
-                  onClick={() => setApplicationMessage((m) => (m.includes(line) ? m : `${m.trim()} ${line}`.trim()))}
-                  className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700"
-                >
-                  + {line}
-                </button>
-              ))}
-              <span className="ml-auto text-xs text-slate-400 tabular-nums">{applicationMessage.length}/1500</span>
+          {isCompact ? (
+            <div>
+              <label htmlFor={`application-${post.id}`} className="mb-2 block text-sm font-medium text-slate-700">Write your location</label>
+              <Textarea id={`application-${post.id}`} rows={3} maxLength={1400} placeholder="Where should the product be delivered? e.g. Baneshwor, Kathmandu, near …" value={applicationMessage} onChange={(event) => setApplicationMessage(event.target.value)} />
             </div>
-          </div>
+          ) : (
+            <div>
+              <label htmlFor={`application-${post.id}`} className="mb-2 block text-sm font-medium text-slate-700">A short message for the company</label>
+              <Textarea id={`application-${post.id}`} rows={4} maxLength={1500} placeholder="Introduce yourself: your experience, when you can start, and why you're a good fit…" value={applicationMessage} onChange={(event) => setApplicationMessage(event.target.value)} />
+              <p className="mt-1 text-right text-xs text-slate-400 tabular-nums">{applicationMessage.length}/1500</p>
+            </div>
+          )}
 
-          <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-900">
-            <b>What happens next:</b> the company reviews and hires → you do the work → you claim your payment → they pay into your wallet.
-          </p>
+          {isCompact ? (
+            <p className={cn('rounded-lg px-3 py-2 text-xs', canPay ? 'bg-brand-50 text-brand-900' : 'bg-amber-50 text-amber-900')}>
+              {wallet.isPending ? (
+                'Checking your wallet…'
+              ) : orderTotal <= 0 ? (
+                'No price is set. Order with cash on delivery and agree on the price in chat.'
+              ) : (
+                <>
+                  <b>Total {formatMoney(orderTotal)}</b> (price + delivery). Your wallet: <b>{formatMoney(balance)}</b>.{' '}
+                  {canPay ? 'Pay Now takes it from your wallet (returned if the order is declined or cancelled). Cash on delivery: pay when it arrives.' : 'Not enough in the wallet to Pay Now. Use Cash on delivery and pay when it arrives.'}
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-900">
+              <b>What happens next:</b> the company reviews and hires → you do the work → you claim your payment → they pay into your wallet.
+            </p>
+          )}
         </div>
       </Dialog>
     </Card>
@@ -313,22 +344,27 @@ function ApplicantActions({ post, onApply }: { post: Post; onApply: () => void }
   const mine = post.myApplication
   const payments = postTypeHasPayments(post.type)
   const claimed = mine?.claimedAmount != null
+  const approved = claimed && !!mine?.claimApprovedAt
   const canClaim = payments && mine?.status === 'Accepted' && !claimed
+  const isProduct = post.type === 'Type2'
 
   // One plain sentence telling the person exactly where they are and what happens next.
   let hint: { text: string; tone: 'slate' | 'brand' | 'amber' | 'green' | 'red' }
   if (post.isClosed && !mine) hint = { text: 'This post is full. It already has enough applications.', tone: 'slate' }
-  else if (!payments && !mine) hint = { text: 'Apply, and chat with the company once they hire you.', tone: 'slate' }
-  else if (!payments && mine?.status === 'Pending') hint = { text: 'Applied. Waiting for the company to hire you.', tone: 'amber' }
-  else if (!payments && mine?.status === 'Rejected') hint = { text: 'The company chose someone else for this job.', tone: 'red' }
-  else if (!payments) hint = { text: 'You’re hired! Use the chat to agree on the details.', tone: 'brand' }
+  else if (isProduct && !mine) hint = { text: 'Tap Buy, write your location, then pay now or choose cash on delivery.', tone: 'slate' }
+  else if (isProduct && mine?.status === 'Pending') hint = { text: 'Order sent. Waiting for the seller to accept.', tone: 'amber' }
+  else if (isProduct && mine?.status === 'Rejected') hint = { text: 'This order was cancelled.', tone: 'red' }
+  else if (isProduct && mine?.status === 'Completed') hint = { text: 'Order completed.', tone: 'green' }
+  else if (isProduct && mine?.deliveredAt) hint = { text: 'Delivered. Open the order and tap “I received it”.', tone: 'amber' }
+  else if (isProduct) hint = { text: 'Order accepted! The seller will deliver it.', tone: 'brand' }
   else if (!mine) hint = { text: 'Step 1: apply. Claim unlocks after the company hires you.', tone: 'slate' }
   else if (mine.status === 'Pending') hint = { text: 'Applied. Waiting for the company to hire you.', tone: 'amber' }
   else if (mine.status === 'Rejected') hint = { text: 'The company chose someone else for this job.', tone: 'red' }
   else if (mine.status === 'Completed') hint = { text: `Paid ${formatMoney(mine.paidAmount)}. The money is in your wallet.`, tone: 'green' }
-  else if (claimed) hint = { text: `You claimed ${formatMoney(mine.claimedAmount!)}. Waiting for the company to pay.`, tone: 'amber' }
+  else if (approved) hint = { text: `Claim of ${formatMoney(mine.claimedAmount!)} approved. Waiting for the admin to pay your wallet.`, tone: 'amber' }
+  else if (claimed) hint = { text: `You claimed ${formatMoney(mine.claimedAmount!)}. Waiting for the company to approve.`, tone: 'amber' }
   else if (mine.claimDeclineReason) hint = { text: `Claim declined: “${mine.claimDeclineReason}” Fix it and claim again.`, tone: 'red' }
-  else hint = { text: 'You’re hired! When the work is done, tap Claim to get paid.', tone: 'brand' }
+  else hint = { text: 'You’re hired! When the work is done, tap Claim and add a photo as proof.', tone: 'brand' }
 
   const hintColors = {
     slate: 'bg-slate-50 text-slate-600 ring-slate-200',
@@ -348,7 +384,7 @@ function ApplicantActions({ post, onApply }: { post: Post; onApply: () => void }
           disabled={!!mine || post.isClosed}
           onClick={onApply}
         >
-          {mine ? 'Applied' : post.isClosed ? 'Full' : 'Apply'}
+          {mine ? (isProduct ? 'Ordered' : 'Applied') : post.isClosed ? 'Full' : isProduct ? 'Buy' : 'Apply'}
         </Button>
         {payments ? (
           <Button
@@ -361,17 +397,22 @@ function ApplicantActions({ post, onApply }: { post: Post; onApply: () => void }
             {mine?.status === 'Completed' ? 'Paid' : claimed ? 'Claimed' : mine?.claimDeclineReason ? 'Claim again' : 'Claim payment'}
           </Button>
         ) : (
-          mine?.status === 'Accepted' && (
-            <ButtonLink to={`/messages/${mine.id}`} variant="soft" className="flex-1" icon={<MessageCircle className="size-4" />}>
-              Chat
-            </ButtonLink>
+          mine && (
+            <>
+              <ButtonLink to={`/applications?id=${mine.id}`} variant="soft" className="flex-1" icon={<ClipboardList className="size-4" />}>
+                Track order
+              </ButtonLink>
+              <ButtonLink to={`/messages/${mine.id}`} variant="soft" className="flex-1" icon={<MessageCircle className="size-4" />}>
+                Chat
+              </ButtonLink>
+            </>
           )
         )}
       </div>
 
       {mine && mine.status !== 'Rejected' && (
         <Link to={`/applications?id=${mine.id}`} className="mt-3 block rounded-xl px-1 py-1 hover:bg-slate-50" aria-label="Open this application">
-          <JobProgress status={mine.status} claimed={claimed} payments={payments} />
+          <JobProgress job={mine} payments={payments} />
         </Link>
       )}
       <p className={cn('mt-2 rounded-lg px-3 py-2 text-xs font-medium ring-1', hintColors[hint.tone])}>{hint.text}</p>

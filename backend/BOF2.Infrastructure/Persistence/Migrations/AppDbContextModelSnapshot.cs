@@ -204,6 +204,16 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("application_id");
 
+                    b.Property<string>("AttachmentName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("attachment_name");
+
+                    b.Property<string>("AttachmentUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("attachment_url");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -797,6 +807,10 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("applicant_read_at");
 
+                    b.Property<DateTime?>("ClaimApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claim_approved_at");
+
                     b.Property<string>("ClaimAttachmentName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -834,6 +848,10 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -845,6 +863,26 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1500)
                         .HasColumnType("character varying(1500)")
                         .HasColumnName("message");
+
+                    b.Property<decimal?>("OrderTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("order_total");
+
+                    b.Property<string>("PayoutAccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("payout_account_name");
+
+                    b.Property<string>("PayoutAccountNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("payout_account_number");
+
+                    b.Property<string>("PayoutMethod")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("payout_method");
 
                     b.Property<Guid>("PostId")
                         .HasColumnType("uuid")
@@ -871,6 +909,75 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_applications_post_id_applicant_id");
 
                     b.ToTable("applications", (string)null);
+                });
+
+            modelBuilder.Entity("BOF2.Domain.Entities.Purchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<Guid>("BuyerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("buyer_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("PayoutAccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("payout_account_name");
+
+                    b.Property<string>("PayoutAccountNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("payout_account_number");
+
+                    b.Property<string>("PayoutMethod")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("payout_method");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchases");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchases_application_id");
+
+                    b.HasIndex("SellerId")
+                        .HasDatabaseName("ix_purchases_seller_id");
+
+                    b.HasIndex("BuyerId", "CreatedAt")
+                        .HasDatabaseName("ix_purchases_buyer_id_created_at");
+
+                    b.ToTable("purchases", (string)null);
                 });
 
             modelBuilder.Entity("BOF2.Domain.Entities.PushDevice", b =>
@@ -1558,6 +1665,36 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                     b.Navigation("Post");
                 });
 
+            modelBuilder.Entity("BOF2.Domain.Entities.Purchase", b =>
+                {
+                    b.HasOne("BOF2.Domain.Entities.PostApplication", "Application")
+                        .WithOne("Purchase")
+                        .HasForeignKey("BOF2.Domain.Entities.Purchase", "ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchases_applications_application_id");
+
+                    b.HasOne("BOF2.Domain.Entities.AppUser", "Buyer")
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchases_users_buyer_id");
+
+                    b.HasOne("BOF2.Domain.Entities.AppUser", "Seller")
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchases_users_seller_id");
+
+                    b.Navigation("Application");
+
+                    b.Navigation("Buyer");
+
+                    b.Navigation("Seller");
+                });
+
             modelBuilder.Entity("BOF2.Domain.Entities.PushDevice", b =>
                 {
                     b.HasOne("BOF2.Domain.Entities.AppUser", "User")
@@ -1716,6 +1853,8 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                     b.Navigation("Messages");
 
                     b.Navigation("Payments");
+
+                    b.Navigation("Purchase");
                 });
 #pragma warning restore 612, 618
         }

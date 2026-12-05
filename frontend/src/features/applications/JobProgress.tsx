@@ -1,30 +1,26 @@
 import { cn } from '@/lib/cn'
-import type { ApplicationStatus } from '@/lib/types'
-import { jobSteps, jobStepsWithoutPayments, stepsDone } from './labels'
+import type { Application } from '@/lib/types'
+import { jobSteps, orderSteps, stepsDone } from './labels'
 
 /**
- * Applied → Hired → Claimed → Paid as a slim bar, so both sides see at a glance how far a job has come.
- * Post types without payments (see postTypeHasPayments) show only Applied → Hired.
+ * A slim bar so both sides see at a glance how far things have come.
+ * Jobs: Applied → Hired → Claimed → Approved → Paid. Product orders: Ordered → Accepted → Delivered → Received.
  */
 export function JobProgress({
-  status,
-  claimed,
+  job,
   payments = true,
   className,
 }: {
-  status: ApplicationStatus
-  claimed: boolean
+  job: Pick<Application, 'status' | 'claimedAmount' | 'claimApprovedAt' | 'deliveredAt'>
+  /** False for product orders (see postTypeHasPayments). */
   payments?: boolean
   className?: string
 }) {
-  const steps: readonly string[] = payments ? jobSteps : jobStepsWithoutPayments
-  const done = Math.min(stepsDone(status, claimed), steps.length)
+  const steps: readonly string[] = payments ? jobSteps : orderSteps
+  const done = stepsDone(job, payments)
 
   return (
-    <ol
-      className={cn('grid gap-1', payments ? 'grid-cols-4' : 'grid-cols-2', className)}
-      aria-label={`Step ${done} of ${steps.length}: ${steps[done - 1]}`}
-    >
+    <ol className={cn('grid gap-1', payments ? 'grid-cols-5' : 'grid-cols-4', className)} aria-label={`Step ${done} of ${steps.length}: ${steps[done - 1]}`}>
       {steps.map((step, i) => {
         const complete = i < done
         return (

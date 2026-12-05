@@ -24,7 +24,21 @@ public record WalletDto(
     decimal PendingWithdrawal,
     decimal TotalWithdrawn,
     IReadOnlyList<PaymentDto> RecentPayments,
-    IReadOnlyList<WithdrawalDto> Withdrawals);
+    IReadOnlyList<WithdrawalDto> Withdrawals,
+    decimal TotalSpent,
+    IReadOnlyList<PurchaseDto> Purchases);
+
+public record PurchaseDto(
+    Guid Id,
+    decimal Amount,
+    PurchaseStatus Status,
+    DateTime CreatedAt,
+    AuthorDto Buyer,
+    AuthorDto Seller,
+    Guid PostId,
+    string PostTitle,
+    string Message, DateTime? DeliveredAt,
+    /* Admin list only */ string? PayoutMethod = null, string? PayoutAccountName = null, string? PayoutAccountNumber = null);
 
 public record WithdrawRequest(decimal Amount, string BankName, string AccountName, string AccountNumber);
 
@@ -63,6 +77,12 @@ public class ProcessWithdrawalValidator : AbstractValidator<ProcessWithdrawalReq
 public interface IWalletService
 {
     Task<WalletDto> GetMineAsync(CancellationToken ct = default);
+
+    /// <summary>Admin: wallet purchases, unsettled first.</summary>
+    Task<IReadOnlyList<PurchaseDto>> ListPurchasesAsync(CancellationToken ct = default);
+
+    /// <summary>Admin: the seller has been paid.</summary>
+    Task SettlePurchaseAsync(Guid id, CancellationToken ct = default);
     Task<WithdrawalDto> RequestWithdrawalAsync(WithdrawRequest request, CancellationToken ct = default);
 
     Task<PagedResult<WithdrawalDto>> ListWithdrawalsAsync(WithdrawalQuery query, CancellationToken ct = default);

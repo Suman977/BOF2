@@ -34,15 +34,26 @@ public class WalletService(
             .Select(p => new { p.Id, p.Amount, p.Note, p.CreatedAt, p.PayerId, p.Application.PostId, p.Application.Post.Title })
             .ToListAsync(ct);
 
-        var people = await db.LoadAuthorsAsync(payments.Select(p => p.PayerId).Append(userId), ct);
+        var purchases = await db.Purchases.AsNoTracking()
+            .Where(p => p.BuyerId == userId)
+            .OrderByDescending(p => p.CreatedAt)
+            .Take(20)
+            .Select(p => new { p.Id, p.Amount, p.Status, p.CreatedAt, p.SellerId, p.BuyerId, p.Application.PostId, p.Application.Post.Title, p.Application.Message, p.Application.DeliveredAt })
+            .ToListAsync(ct);
+        var spentOnProducts = await db.Purchases.Where(p => p.BuyerId == userId && p.Status != PurchaseStatus.Refunded)
+            .SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
+
+        var people = await db.LoadAuthorsAsync(payments.Select(p => p.PayerId).Concat(purchases.Select(p => p.SellerId)).Append(userId), ct);
 
         return new WalletDto(
-            Balance: earned - pending - withdrawn,
+            Balance: earned - pending - withdrawn - spentOnProducts,
             TotalEarned: earned,
             PendingWithdrawal: pending,
             TotalWithdrawn: withdrawn,
             RecentPayments: payments.Select(p => new PaymentDto(p.Id, p.Amount, p.Note, p.CreatedAt, people[p.PayerId], p.PostId, p.Title)).ToList(),
-            Withdrawals: withdrawals.Take(20).Select(w => ToDto(w, people[userId])).ToList());
+            Withdrawals: withdrawals.Take(20).Select(w => ToDto(w, people[userId])).ToList(),
+            TotalSpent: spentOnProducts,
+            Purchases: purchases.Select(p => new PurchaseDto(p.Id, p.Amount, p.Status, p.CreatedAt, people[userId], people[p.SellerId], p.PostId, p.Title, p.Message, p.DeliveredAt)).ToList());
     }
 
     public async Task<WithdrawalDto> RequestWithdrawalAsync(WithdrawRequest request, CancellationToken ct = default)
@@ -60,12 +71,10 @@ public class WalletService(
             if (await db.Withdrawals.AnyAsync(w => w.UserId == userId && w.Status == WithdrawalStatus.Pending, ct))
                 throw Error("You already have a withdrawal waiting for the admin. Please wait until it is paid.");
 
-            var earned = await db.Payments.Where(p => p.RecipientId == userId).SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
-            var spent = await db.Withdrawals.Where(w => w.UserId == userId && w.Status != WithdrawalStatus.Rejected)
-                .SumAsync(w => (decimal?)w.Amount, ct) ?? 0;
+            var balance = await db.WalletBalanceAsync(userId, ct);
             var amount = decimal.Round(request.Amount, 2);
-            if (amount > earned - spent)
-                throw Error($"You can withdraw up to Rs. {earned - spent:N0}.");
+            if (amount > balance)
+                throw Error($"You can withdraw up to Rs. {balance:N0}.");
 
             var entity = new WithdrawalRequest
             {
@@ -122,12 +131,9 @@ public class WalletService(
         // so the user must still have it.
         if (withdrawal.Status == WithdrawalStatus.Rejected)
         {
-            var earned = await db.Payments.Where(p => p.RecipientId == withdrawal.UserId).SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
-            var spent = await db.Withdrawals
-                .Where(w => w.UserId == withdrawal.UserId && w.Id != withdrawal.Id && w.Status != WithdrawalStatus.Rejected)
-                .SumAsync(w => (decimal?)w.Amount, ct) ?? 0;
-            if (withdrawal.Amount > earned - spent)
-                throw Error($"The user's wallet only has Rs. {earned - spent:N0} now, so this request can't be re-opened.");
+            var balance = await db.WalletBalanceAsync(withdrawal.UserId, ct, withdrawal.Id);
+            if (withdrawal.Amount > balance)
+                throw Error($"The user's wallet only has Rs. {balance:N0} now, so this request can't be re-opened.");
         }
 
         withdrawal.Status = request.Status;
@@ -148,6 +154,32 @@ public class WalletService(
         await db.SaveChangesAsync(ct);
         var people = await db.LoadAuthorsAsync([withdrawal.UserId], ct);
         return ToDto(withdrawal, people[withdrawal.UserId]);
+    }
+
+    public async Task<IReadOnlyList<PurchaseDto>> ListPurchasesAsync(CancellationToken ct = default)
+    {
+        var rows = await db.Purchases.AsNoTracking()
+            .OrderBy(p => p.Status == PurchaseStatus.Held ? 0 : 1)
+            .ThenByDescending(p => p.CreatedAt)
+            .Take(100)
+            .Select(p => new { p.Id, p.Amount, p.Status, p.CreatedAt, p.BuyerId, p.SellerId, p.Application.PostId, p.Application.Post.Title, p.Application.Message, p.Application.DeliveredAt, p.PayoutMethod, p.PayoutAccountName, p.PayoutAccountNumber })
+            .ToListAsync(ct);
+        var people = await db.LoadAuthorsAsync(rows.Select(r => r.BuyerId).Concat(rows.Select(r => r.SellerId)), ct);
+        return rows.Select(r => new PurchaseDto(r.Id, r.Amount, r.Status, r.CreatedAt, people[r.BuyerId], people[r.SellerId], r.PostId, r.Title, r.Message, r.DeliveredAt, r.PayoutMethod, r.PayoutAccountName, r.PayoutAccountNumber)).ToList();
+    }
+
+    public async Task SettlePurchaseAsync(Guid id, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var updated = await db.Purchases.Where(p => p.Id == id && p.Status == PurchaseStatus.Held && p.Application.DeliveredAt != null)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, PurchaseStatus.Settled).SetProperty(p => p.UpdatedAt, now), ct);
+        if (updated == 0)
+            throw Error("The seller can be paid only after the order is marked delivered, and only once.");
+        var order = await db.Purchases.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => new { p.SellerId, p.ApplicationId, p.Amount, p.Application.Post.Title }).FirstAsync(ct);
+        db.Notify(order.SellerId, NotificationType.PaymentReceived,
+            $"The admin paid you Rs. {order.Amount:N0}", $"For the order \"{order.Title}\".", $"/applications?id={order.ApplicationId}", actorId: currentUser.UserId);
+        await db.SaveChangesAsync(ct);
     }
 
     private static string Label(WithdrawalStatus status) => status switch

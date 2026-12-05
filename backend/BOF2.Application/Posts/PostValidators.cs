@@ -34,9 +34,11 @@ public class PostFormValidator : AbstractValidator<PostFormRequest>
         {
             RuleFor(x => x.ContactNumber).NotEmpty().WithMessage("Enter the minimum followers or subscribers.")
                 .Matches(@"^\s*[0-9]{1,12}\s*$").WithMessage("Enter a whole number, e.g. 5000.");
-            RuleFor(x => x.WitnessContactNumber).NotEmpty().WithMessage("Choose a preferred media.")
-                .Must(m => PreferredMedia.Contains(m.Trim(), StringComparer.OrdinalIgnoreCase))
-                .WithMessage("Choose Facebook, TikTok, Instagram, WhatsApp or Other.");
+            // Preferred media is optional; any that are chosen must be known ones.
+            RuleFor(x => x.WitnessContactNumber)
+                .Must(list => (list ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .All(m => PreferredMedia.Contains(m, StringComparer.OrdinalIgnoreCase)))
+                .WithMessage("Choose from Facebook, TikTok, Instagram, WhatsApp or Other.");
         });
         RuleFor(x => x.SocialMediaIds).MaximumLength(500);
         When(x => x.Type != PostType.Type2, () =>

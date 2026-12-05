@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { PagedResult, Wallet, Withdrawal, WithdrawalStatus } from '@/lib/types'
+import type { PagedResult, Purchase, Wallet, Withdrawal, WithdrawalStatus } from '@/lib/types'
 
 export const walletKeys = {
   all: ['wallet'] as const,
@@ -49,5 +49,22 @@ export function useProcessWithdrawal() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] })
       return queryClient.invalidateQueries({ queryKey: walletKeys.all })
     },
+  })
+}
+
+export function useAdminOrders() {
+  return useQuery({
+    queryKey: [...walletKeys.all, 'orders'],
+    queryFn: async () => (await api.get<Purchase[]>('/admin/orders')).data,
+  })
+}
+
+export function useSettleOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.post(`/admin/orders/${id}/settle`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: walletKeys.all }),
   })
 }

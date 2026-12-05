@@ -5,7 +5,7 @@ import { Alert, Button, ButtonLink, Card, EmptyState, PageHeader, Select, Skelet
 import { WithRail } from '@/components/layout/AppShell'
 import { useApplication, useApplicationPosts, useApplications, useApplicationSummary, type ApplicationSummary } from '@/features/applications/api'
 import { ApplicationCard } from '@/features/applications/ApplicationCard'
-import { COMPANY_PAYS_CLAIMS, stageTabs, type ApplicationStage } from '@/features/applications/labels'
+import { stageTabs, type ApplicationStage } from '@/features/applications/labels'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { getErrorMessage } from '@/lib/api'
@@ -16,15 +16,16 @@ const countKey: Record<ApplicationStage, keyof ApplicationSummary> = {
   New: 'new',
   Hired: 'hired',
   Claimed: 'claimed',
+  Approved: 'approved',
+  Delivered: 'delivered',
   Paid: 'paid',
   Declined: 'declined',
 }
 
 /** Tabs where the person looking has something to do; their counts are shown in orange. */
 const actionStages: Record<'company' | 'individual', ApplicationStage[]> = {
-  // company: ['New', 'Claimed'],
-  company: COMPANY_PAYS_CLAIMS ? ['New', 'Claimed'] : ['New'],
-  individual: ['Hired'],
+  company: ['New', 'Claimed'],
+  individual: ['Hired', 'Delivered'],
 }
 
 /** Company: "Applicants" (people who applied to its posts). Individual: "My applications". Same page, worded per side. */
@@ -59,10 +60,8 @@ export function ApplicationsPage() {
         title={title}
         description={
           canPost
-            ? COMPANY_PAYS_CLAIMS
-              ? 'Hire people who applied, then pay them when they claim.'
-              : 'Hire people who applied. When they claim payment, the admin pays them.'
-            : 'Your jobs and what to do next.'
+            ? 'Hire applicants and approve their claims. Accept product orders and mark them delivered.'
+            : 'Your jobs, your orders and what to do next.'
         }
       />
 
