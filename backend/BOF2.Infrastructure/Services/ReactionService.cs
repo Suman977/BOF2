@@ -52,7 +52,7 @@ public class ReactionService(
 
     private async Task EnsurePostExistsAsync(Guid postId, CancellationToken ct)
     {
-        if (!await db.Posts.AnyAsync(p => p.Id == postId, ct))
+        if (!await db.Posts.VisibleTo(currentUser.UserId, currentUser.IsAdmin).AnyAsync(p => p.Id == postId, ct))
             throw new NotFoundException("Post not found.");
     }
 

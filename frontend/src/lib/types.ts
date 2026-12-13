@@ -73,6 +73,24 @@ export interface Post {
   /** Limit reached: hidden from the feed (except for its company and admins) and no new applications. */
   isClosed: boolean
   myApplication: MyApplication | null
+  /** The prepayment, for the company that posted it and admins only; null when the post needs none. */
+  payment: PostPayment | null
+}
+
+/** An advertisement is published only once an admin has verified the company's payment. */
+export type PostPaymentStatus = 'Pending' | 'Verified' | 'Rejected'
+
+export interface PostPayment {
+  status: PostPaymentStatus
+  /** Creators × pay each. */
+  budget: number
+  /** The platform's share, on top of the budget. */
+  fee: number
+  total: number
+  transactionId: string | null
+  submittedAt: string | null
+  reviewedAt: string | null
+  rejectReason: string | null
 }
 
 export interface MyApplication {
@@ -200,6 +218,9 @@ export type NotificationType =
   | 'OrderDeclined'
   | 'OrderDelivered'
   | 'OrderCompleted'
+  | 'PostPaymentSubmitted'
+  | 'PostPublished'
+  | 'PostPaymentRejected'
 
 export interface AppNotification {
   id: string
@@ -251,10 +272,30 @@ export interface Purchase {
   postTitle: string
   message: string
   deliveredAt: string | null
-  /** The seller's bank or wallet; filled in the admin list only. */
-  payoutMethod: string | null
-  payoutAccountName: string | null
-  payoutAccountNumber: string | null
+  /** Admin list: the money is in the seller's wallet. */
+  released: boolean
+}
+
+export type SaleStatus = 'NewOrder' | 'WaitingForDelivery' | 'WaitingForBuyer' | 'Available' | 'Paid' | 'CashCollected'
+
+/** One product order from the seller's side. Total includes the delivery charge. */
+export interface Sale {
+  applicationId: string
+  productTitle: string
+  buyerName: string
+  total: number
+  deliveryCharge: number | null
+  fromWallet: boolean
+  status: SaleStatus
+  orderedAt: string
+  paidAt: string | null
+}
+
+export interface Sales {
+  /** Wallet money from orders not yet released to the company. */
+  waiting: number
+  cashCollected: number
+  orders: Sale[]
 }
 
 export interface Wallet {
@@ -346,6 +387,8 @@ export interface AdminStats {
   /** Payment claims waiting for the admin to pay or decline. */
   pendingClaims: number
   pendingClaimAmount: number
+  pendingPostPayments: number
+  platformFeeEarned: number
 }
 
 export interface AdminUser {

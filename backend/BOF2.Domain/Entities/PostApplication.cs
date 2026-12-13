@@ -33,6 +33,9 @@ public class PostApplication
     /// <summary>Product orders: price + delivery charge when ordered. Null when no price was set.</summary>
     public decimal? OrderTotal { get; set; }
 
+    /// <summary>The delivery charge included in <see cref="OrderTotal"/>. It belongs to the seller.</summary>
+    public decimal? DeliveryCharge { get; set; }
+
     /// <summary>Product orders: when the seller marked it delivered. The buyer then confirms receipt (Completed).</summary>
     public DateTime? DeliveredAt { get; set; }
 

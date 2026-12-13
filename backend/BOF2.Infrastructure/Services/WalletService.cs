@@ -20,6 +20,10 @@ public class WalletService(
         var userId = currentUser.RequireUserId();
 
         var earned = await db.Payments.Where(p => p.RecipientId == userId).SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
+        // Companies earn from product sales; Settled ones were sent to them directly, so they count as withdrawn too.
+        var released = await db.ReleasedSales(userId).SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
+        var sentDirectly = await db.Purchases.Where(p => p.SellerId == userId && p.Status == PurchaseStatus.Settled)
+            .SumAsync(p => (decimal?)p.Amount, ct) ?? 0;
         var withdrawals = await db.Withdrawals.AsNoTracking()
             .Where(w => w.UserId == userId)
             .OrderByDescending(w => w.CreatedAt)
@@ -46,10 +50,10 @@ public class WalletService(
         var people = await db.LoadAuthorsAsync(payments.Select(p => p.PayerId).Concat(purchases.Select(p => p.SellerId)).Append(userId), ct);
 
         return new WalletDto(
-            Balance: earned - pending - withdrawn - spentOnProducts,
-            TotalEarned: earned,
+            Balance: earned + released - pending - withdrawn - spentOnProducts,
+            TotalEarned: earned + released + sentDirectly,
             PendingWithdrawal: pending,
-            TotalWithdrawn: withdrawn,
+            TotalWithdrawn: withdrawn + sentDirectly,
             RecentPayments: payments.Select(p => new PaymentDto(p.Id, p.Amount, p.Note, p.CreatedAt, people[p.PayerId], p.PostId, p.Title)).ToList(),
             Withdrawals: withdrawals.Take(20).Select(w => ToDto(w, people[userId])).ToList(),
             TotalSpent: spentOnProducts,
@@ -86,7 +90,8 @@ public class WalletService(
             };
             db.Withdrawals.Add(entity);
 
-            var name = await db.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstAsync(ct);
+            var name = await db.Users.Where(u => u.Id == userId)
+                .Select(u => u.CompanyProfile != null ? u.CompanyProfile.CompanyName : u.FullName).FirstAsync(ct);
             var adminIds = await db.Users.Where(u => u.AccountType == AccountType.Admin && !u.IsDisabled).Select(u => u.Id).ToListAsync(ct);
             foreach (var adminId in adminIds)
                 db.Notify(adminId, NotificationType.WithdrawalRequested,
@@ -162,24 +167,54 @@ public class WalletService(
             .OrderBy(p => p.Status == PurchaseStatus.Held ? 0 : 1)
             .ThenByDescending(p => p.CreatedAt)
             .Take(100)
-            .Select(p => new { p.Id, p.Amount, p.Status, p.CreatedAt, p.BuyerId, p.SellerId, p.Application.PostId, p.Application.Post.Title, p.Application.Message, p.Application.DeliveredAt, p.PayoutMethod, p.PayoutAccountName, p.PayoutAccountNumber })
+            .Select(p => new { p.Id, p.Amount, p.Status, p.CreatedAt, p.BuyerId, p.SellerId, p.Application.PostId, p.Application.Post.Title, p.Application.Message, p.Application.DeliveredAt, OrderState = p.Application.Status })
             .ToListAsync(ct);
         var people = await db.LoadAuthorsAsync(rows.Select(r => r.BuyerId).Concat(rows.Select(r => r.SellerId)), ct);
-        return rows.Select(r => new PurchaseDto(r.Id, r.Amount, r.Status, r.CreatedAt, people[r.BuyerId], people[r.SellerId], r.PostId, r.Title, r.Message, r.DeliveredAt, r.PayoutMethod, r.PayoutAccountName, r.PayoutAccountNumber)).ToList();
+        var cutoff = WalletQueries.PayoutCutoff();
+        return rows.Select(r => new PurchaseDto(r.Id, r.Amount, r.Status, r.CreatedAt, people[r.BuyerId], people[r.SellerId], r.PostId, r.Title, r.Message, r.DeliveredAt,
+            r.Status == PurchaseStatus.Held && (r.OrderState == ApplicationStatus.Completed || r.DeliveredAt <= cutoff))).ToList();
     }
 
-    public async Task SettlePurchaseAsync(Guid id, CancellationToken ct = default)
+    public async Task<SalesDto> GetSalesAsync(CancellationToken ct = default)
     {
-        var now = DateTime.UtcNow;
-        var updated = await db.Purchases.Where(p => p.Id == id && p.Status == PurchaseStatus.Held && p.Application.DeliveredAt != null)
-            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, PurchaseStatus.Settled).SetProperty(p => p.UpdatedAt, now), ct);
-        if (updated == 0)
-            throw Error("The seller can be paid only after the order is marked delivered, and only once.");
-        var order = await db.Purchases.AsNoTracking().Where(p => p.Id == id)
-            .Select(p => new { p.SellerId, p.ApplicationId, p.Amount, p.Application.Post.Title }).FirstAsync(ct);
-        db.Notify(order.SellerId, NotificationType.PaymentReceived,
-            $"The admin paid you Rs. {order.Amount:N0}", $"For the order \"{order.Title}\".", $"/applications?id={order.ApplicationId}", actorId: currentUser.UserId);
-        await db.SaveChangesAsync(ct);
+        var sellerId = currentUser.RequireUserId();
+        var rows = await db.Applications.AsNoTracking()
+            .Where(a => a.Post.AuthorId == sellerId && a.Post.Type == PostType.Type2 && a.Status != ApplicationStatus.Rejected)
+            .OrderByDescending(a => a.CreatedAt)
+            .Select(a => new
+            {
+                a.Id,
+                a.Post.Title,
+                Buyer = a.Applicant.FullName,
+                a.Status,
+                a.DeliveredAt,
+                a.CreatedAt,
+                a.OrderTotal,
+                a.DeliveryCharge,
+                Amount = a.Purchase != null ? (decimal?)a.Purchase.Amount : null,
+                Payment = a.Purchase != null ? (PurchaseStatus?)a.Purchase.Status : null,
+                SettledAt = a.Purchase != null ? a.Purchase.UpdatedAt : null,
+            })
+            .ToListAsync(ct);
+
+        var cutoff = WalletQueries.PayoutCutoff();
+        var sales = rows.Select(r =>
+        {
+            var fromWallet = r.Payment is PurchaseStatus.Held or PurchaseStatus.Settled;
+            var status =
+                r.Payment == PurchaseStatus.Settled ? SaleStatus.Paid
+                : r.Status == ApplicationStatus.Completed ? (fromWallet ? SaleStatus.Available : SaleStatus.CashCollected)
+                : r.DeliveredAt is { } delivered ? (fromWallet && delivered <= cutoff ? SaleStatus.Available : SaleStatus.WaitingForBuyer)
+                : r.Status == ApplicationStatus.Pending ? SaleStatus.NewOrder
+                : SaleStatus.WaitingForDelivery;
+            return new SaleDto(r.Id, r.Title, r.Buyer, r.Amount ?? r.OrderTotal ?? 0, r.DeliveryCharge, fromWallet, status, r.CreatedAt,
+                status == SaleStatus.Paid ? r.SettledAt : null);
+        }).ToList();
+
+        return new SalesDto(
+            Waiting: sales.Where(x => x.FromWallet && x.Status is not (SaleStatus.Available or SaleStatus.Paid)).Sum(x => x.Total),
+            CashCollected: sales.Where(x => x.Status == SaleStatus.CashCollected).Sum(x => x.Total),
+            Orders: sales.Take(200).ToList());
     }
 
     private static string Label(WithdrawalStatus status) => status switch

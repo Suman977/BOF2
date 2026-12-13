@@ -18,6 +18,9 @@ import { timeAgo } from '@/lib/format'
 import type { Invitation } from '@/lib/types'
 import { FeedRail } from './FeedRail'
 
+// "Link to one of your posts" is hidden for now; set to true to bring it back.
+const SHOW_POST_LINK = false
+
 const MIN_AGE = 16
 const MAX_AGE = 100
 
@@ -190,16 +193,18 @@ function InvitationForm() {
           <Field label="Message" htmlFor="inv-message" error={errors.message?.message} hint="Up to 500 characters. Say what the work is, when, and how much it pays.">
             <Textarea id="inv-message" rows={4} maxLength={500} {...register('message')} aria-invalid={!!errors.message} />
           </Field>
-          <Field label="Link to one of your posts" htmlFor="inv-post" optional error={errors.postId?.message} hint="The message has a button that opens this post so people can apply.">
-            <Select id="inv-post" {...register('postId')}>
-              <option value="">No post (opens your profile)</option>
-              {posts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {SHOW_POST_LINK && (
+            <Field label="Link to one of your posts" htmlFor="inv-post" optional error={errors.postId?.message} hint="The message has a button that opens this post so people can apply.">
+              <Select id="inv-post" {...register('postId')}>
+                <option value="">No post (opens your profile)</option>
+                {posts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </FormSection>
 
         <div className="flex justify-end">

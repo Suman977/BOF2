@@ -42,8 +42,11 @@ public class PostFormValidator : AbstractValidator<PostFormRequest>
         });
         RuleFor(x => x.SocialMediaIds).MaximumLength(500);
         When(x => x.Type != PostType.Type2, () =>
-            RuleFor(x => x.SocialMediaIds).NotEmpty().WithMessage("Enter your social media ID."));
+            RuleFor(x => x.SocialMediaIds).NotEmpty().WithMessage("Fill in Tag To."));
         RuleFor(x => x.MaximumPayment).GreaterThanOrEqualTo(0).LessThan(1_000_000_000);
+        When(x => x.Type == PostType.Type1, () =>
+            RuleFor(x => x.MaximumPayment).GreaterThan(0).WithMessage("Enter the pay per creator."));
+        RuleFor(x => x.TransactionId).MaximumLength(100);
         RuleFor(x => x.Requirement).NotEmpty().MaximumLength(4000);
         When(x => !x.IsFromAnywhere, () => this.ValidArea(x => x.Province, x => x.District, x => x.LocalLevel));
     }

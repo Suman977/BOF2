@@ -38,7 +38,38 @@ public record PurchaseDto(
     Guid PostId,
     string PostTitle,
     string Message, DateTime? DeliveredAt,
-    /* Admin list only */ string? PayoutMethod = null, string? PayoutAccountName = null, string? PayoutAccountNumber = null);
+    /* Admin list only: the money is in the seller's wallet. */ bool Released = false);
+
+/// <summary>Where one product order stands for the seller's money.</summary>
+public enum SaleStatus
+{
+    NewOrder,
+    WaitingForDelivery,
+    /// <summary>Delivered; waiting for the buyer to confirm.</summary>
+    WaitingForBuyer,
+    /// <summary>Wallet orders only: the money is in the seller's wallet.</summary>
+    Available,
+    /// <summary>Wallet orders only: the admin sent it to the seller directly.</summary>
+    Paid,
+    /// <summary>Cash on delivery orders only: the buyer received it.</summary>
+    CashCollected
+}
+
+/// <summary>Total is the product price plus the delivery charge, all of which is the seller's.</summary>
+public record SaleDto(
+    Guid ApplicationId,
+    string ProductTitle,
+    string BuyerName,
+    decimal Total,
+    /// <summary>Null on orders placed before it was recorded.</summary>
+    decimal? DeliveryCharge,
+    bool FromWallet,
+    SaleStatus Status,
+    DateTime OrderedAt,
+    DateTime? PaidAt);
+
+/// <summary>A company's product sales: wallet money not yet released to it, and cash collected on delivery.</summary>
+public record SalesDto(decimal Waiting, decimal CashCollected, IReadOnlyList<SaleDto> Orders);
 
 public record WithdrawRequest(decimal Amount, string BankName, string AccountName, string AccountNumber);
 
@@ -52,11 +83,11 @@ public class WithdrawalQuery : PageQuery
 
 public class WithdrawValidator : AbstractValidator<WithdrawRequest>
 {
-    public const decimal Minimum = 100;
+    public const decimal Minimum = 10_000;
 
     public WithdrawValidator()
     {
-        RuleFor(x => x.Amount).GreaterThanOrEqualTo(Minimum).WithMessage($"The minimum withdrawal is Rs. {Minimum}.");
+        RuleFor(x => x.Amount).GreaterThanOrEqualTo(Minimum).WithMessage($"The minimum withdrawal is NPR {Minimum:N0}.");
         RuleFor(x => x.BankName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.AccountName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.AccountNumber).NotEmpty().MaximumLength(40)
@@ -78,11 +109,12 @@ public interface IWalletService
 {
     Task<WalletDto> GetMineAsync(CancellationToken ct = default);
 
-    /// <summary>Admin: wallet purchases, unsettled first.</summary>
+    /// <summary>Company: its product orders and the money from them.</summary>
+    Task<SalesDto> GetSalesAsync(CancellationToken ct = default);
+
+    /// <summary>Admin: wallet purchases.</summary>
     Task<IReadOnlyList<PurchaseDto>> ListPurchasesAsync(CancellationToken ct = default);
 
-    /// <summary>Admin: the seller has been paid.</summary>
-    Task SettlePurchaseAsync(Guid id, CancellationToken ct = default);
     Task<WithdrawalDto> RequestWithdrawalAsync(WithdrawRequest request, CancellationToken ct = default);
 
     Task<PagedResult<WithdrawalDto>> ListWithdrawalsAsync(WithdrawalQuery query, CancellationToken ct = default);

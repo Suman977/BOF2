@@ -41,6 +41,19 @@ public class Post
 
     public string Requirement { get; set; } = string.Empty;
 
+    public PostPaymentStatus PaymentStatus { get; set; }
+
+    /// <summary>What the company paid up front: creator budget plus the platform fee.</summary>
+    public decimal PaymentAmount { get; set; }
+
+    /// <summary>The platform's share of <see cref="PaymentAmount"/>.</summary>
+    public decimal FeeAmount { get; set; }
+    public string? PaymentTransactionId { get; set; }
+    public DateTime? PaymentSubmittedAt { get; set; }
+    public DateTime? PaymentReviewedAt { get; set; }
+    public string? PaymentRejectReason { get; set; }
+
+    /// <summary>For an advertisement this is reset when the admin verifies the payment, i.e. when it is published.</summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 

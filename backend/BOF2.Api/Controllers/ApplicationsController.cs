@@ -34,8 +34,7 @@ public class ApplicationsController(IApplicationService applications) : Controll
 
     [HttpPost("{id:guid}/order/delivered")]
     [Authorize(Roles = Roles.Company)]
-    public Task<ApplicationDto> Delivered(Guid id, DeliveredRequest request, CancellationToken ct) =>
-        applications.MarkDeliveredAsync(id, request, ct);
+    public Task<ApplicationDto> Delivered(Guid id, CancellationToken ct) => applications.MarkDeliveredAsync(id, ct);
 
     [HttpPost("{id:guid}/order/received")]
     [Authorize(Roles = Roles.Individual)]

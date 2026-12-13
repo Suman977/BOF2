@@ -16,6 +16,7 @@ import { useDeletePost } from './api'
 import { FeedbackSection } from './FeedbackSection'
 import { displayTitle, genderLabel, locationLabel, postTypeHasPayments, postTypeLabel } from './labels'
 import { PostMedia } from './PostMedia'
+import { PostPaymentBanner } from './PostPaymentBanner'
 import { ReactionButton, ReactionSummary } from './ReactionBar'
 
 const LONG_TEXT = 320
@@ -45,6 +46,7 @@ export function PostCard({
   // Type 2 posts show a short requirement: area, amount and contacts only, photo always on the left.
   const isCompact = post.type === 'Type2'
   const postUrl = `/posts/${post.id}`
+  const unpublished = !!post.payment && post.payment.status !== 'Verified'
 
   const copyLink = async () => {
     try {
@@ -181,12 +183,15 @@ export function PostCard({
           <PostMedia post={post} onDownload={downloadPhoto} downloading={downloading} />
         </div>
         <div className="flex flex-col">
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-brand-700">
-            <ListChecks className="size-4" aria-hidden />
-            Requirement
-          </h3>
+          {/* Buyers looking at a product don't need the "Requirement" heading. */}
+          {!(isCompact && isIndividual) && (
+            <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-brand-700">
+              <ListChecks className="size-4" aria-hidden />
+              Requirement
+            </h3>
+          )}
           <dl className={cn('grid flex-1 gap-px overflow-hidden rounded-xl bg-slate-200/70 ring-1 ring-slate-200/70', isCompact ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-1')}>
-          {!isCompact && <Detail icon={<Users className="size-4" />} label="Creators to pay" value={String(post.minimumNumber)} />}
+          {!isCompact && <Detail icon={<Users className="size-4" />} label="Number of creators" value={String(post.minimumNumber)} />}
           <Detail icon={<Wallet className="size-4" />} label={isCompact ? 'Price' : 'Pay per creator'} value={formatMoney(post.maximumPayment)} highlight />
           {!isCompact && <Detail icon={<VenusAndMars className="size-4" />} label="Gender" value={genderLabel(post)} />}
           {post.contactNumber && (isCompact ? (
@@ -197,15 +202,18 @@ export function PostCard({
           {post.witnessContactNumber && (
             <Detail icon={<UserCheck className="size-4" />} wrap={!isCompact} label={isCompact ? 'Delivery charge' : 'Preferred media'} value={isCompact && /^[0-9]+$/.test(post.witnessContactNumber) ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber} />
           )}
-          {!isCompact && post.socialMediaIds && <Detail icon={<Link2 className="size-4" />} label="Social media ID" value={post.socialMediaIds} wrap />}
-          <Detail icon={<MapPin className="size-4" />} label="Target location" value={locationLabel(post)} wrap />
+          {!isCompact && post.socialMediaIds && <Detail icon={<Link2 className="size-4" />} label="Tag To" value={post.socialMediaIds} wrap />}
+          <Detail icon={<MapPin className="size-4" />} label={isCompact && isIndividual ? 'Delivery available in this area only' : 'Target location'} value={locationLabel(post)} wrap />
           </dl>
         </div>
       </div>
 
       {isIndividual && !isOwner && <ApplicantActions post={post} onApply={() => setApplyOpen(true)} />}
 
-      {isOwner && (
+      {post.payment && <PostPaymentBanner postId={post.id} payment={post.payment} isOwner={isOwner} isAdmin={isAdmin} />}
+
+      {/* Nobody can apply before the post is published. */}
+      {isOwner && !unpublished && (
         <div className="mx-4 mt-3 sm:mx-5">
           <ButtonLink to={`/applications?post=${post.id}`} variant="soft" className="w-full" icon={<ClipboardList className="size-4" />}>
             {post.applicationCount > 0 ? `View ${pluralize(post.applicationCount, 'application')}` : 'No applications yet'}
@@ -287,7 +295,7 @@ export function PostCard({
           <dl className={cn('grid gap-px overflow-hidden rounded-xl bg-slate-200/70 text-center ring-1 ring-slate-200/70', 'grid-cols-3')}>
             {[
               { label: post.type === 'Type2' ? 'Price' : 'Pays up to', value: post.maximumPayment > 0 ? formatMoney(post.maximumPayment) : 'Not set' },
-              ...(isCompact ? [] : [{ label: post.type === 'Type2' ? 'People needed' : 'Creators to pay', value: `${post.minimumNumber}+` }]),
+              ...(isCompact ? [] : [{ label: post.type === 'Type2' ? 'People needed' : 'Number of creators', value: `${post.minimumNumber}+` }]),
               ...(isCompact ? [{ label: 'Delivery charge', value: /^[0-9]+$/.test(post.witnessContactNumber ?? '') ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber || 'Not set' }] : []),
               { label: 'Area', value: locationLabel(post) },
             ].map((d) => (

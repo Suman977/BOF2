@@ -41,6 +41,12 @@ public class PostFormRequest
 
     /// <summary>Edit only: drop the current video without uploading a new one.</summary>
     public bool RemoveVideo { get; set; }
+
+    /// <summary>
+    /// Advertisement posts: the ID of the payment made to the admin's QR code. Needed to create one, and again
+    /// after the admin rejects a payment.
+    /// </summary>
+    public string? TransactionId { get; set; }
 }
 
 public record PostDto(
@@ -74,6 +80,18 @@ public record PostDto(
     int? ApplicationLimit,
     /// <summary>The limit is reached: hidden from the feed for everyone but its company and admins, and no new applications.</summary>
     bool IsClosed,
-    MyApplicationDto? MyApplication);
+    MyApplicationDto? MyApplication,
+    /// <summary>The prepayment, for the company that posted it and admins only; null when the post needs none.</summary>
+    PostPaymentDto? Payment);
+
+public record PostPaymentDto(
+    PostPaymentStatus Status,
+    decimal Budget,
+    decimal Fee,
+    decimal Total,
+    string? TransactionId,
+    DateTime? SubmittedAt,
+    DateTime? ReviewedAt,
+    string? RejectReason);
 
 public record MyApplicationDto(Guid Id, ApplicationStatus Status, decimal? ClaimedAmount, decimal PaidAmount, string? ClaimDeclineReason, DateTime? ClaimApprovedAt, DateTime? DeliveredAt);

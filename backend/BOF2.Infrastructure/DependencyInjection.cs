@@ -9,6 +9,7 @@ using BOF2.Application.Locations;
 using BOF2.Application.Notifications;
 using BOF2.Application.Wallet;
 using BOF2.Application.Feedbacks;
+using BOF2.Application.PostPayments;
 using BOF2.Application.Posts;
 using BOF2.Application.Push;
 using BOF2.Application.Reactions;
@@ -66,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPostService, PostService>();
+        services.AddScoped<IPostPaymentService, PostPaymentService>();
         services.AddScoped<IReactionService, ReactionService>();
         services.AddScoped<IFeedbackService, FeedbackService>();
         services.AddScoped<IUserService, UserService>();

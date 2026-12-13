@@ -675,6 +675,37 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                     b.ToTable("payments", (string)null);
                 });
 
+            modelBuilder.Entity("BOF2.Domain.Entities.PaymentSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("account_name");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("instructions");
+
+                    b.Property<string>("QrImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("qr_image_url");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payment_settings");
+
+                    b.ToTable("payment_settings", (string)null);
+                });
+
             modelBuilder.Entity("BOF2.Domain.Entities.Post", b =>
                 {
                     b.Property<Guid>("Id")
@@ -703,6 +734,11 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                     b.Property<string>("ExtraMediaUrls")
                         .HasColumnType("text")
                         .HasColumnName("extra_media_urls");
+
+                    b.Property<decimal>("FeeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("fee_amount");
 
                     b.Property<int>("GenderPreference")
                         .HasColumnType("integer")
@@ -735,6 +771,33 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("option");
+
+                    b.Property<decimal>("PaymentAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("payment_amount");
+
+                    b.Property<string>("PaymentRejectReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("payment_reject_reason");
+
+                    b.Property<DateTime?>("PaymentReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payment_reviewed_at");
+
+                    b.Property<int>("PaymentStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_status");
+
+                    b.Property<DateTime?>("PaymentSubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payment_submitted_at");
+
+                    b.Property<string>("PaymentTransactionId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("payment_transaction_id");
 
                     b.Property<string>("Province")
                         .HasMaxLength(50)
@@ -782,6 +845,9 @@ namespace BOF2.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_posts_created_at");
+
+                    b.HasIndex("PaymentStatus")
+                        .HasDatabaseName("ix_posts_payment_status");
 
                     b.HasIndex("AuthorId", "CreatedAt")
                         .HasDatabaseName("ix_posts_author_id_created_at");
@@ -851,6 +917,11 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivered_at");
+
+                    b.Property<decimal?>("DeliveryCharge")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("delivery_charge");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -934,21 +1005,6 @@ namespace BOF2.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
-
-                    b.Property<string>("PayoutAccountName")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("payout_account_name");
-
-                    b.Property<string>("PayoutAccountNumber")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
-                        .HasColumnName("payout_account_number");
-
-                    b.Property<string>("PayoutMethod")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
-                        .HasColumnName("payout_method");
 
                     b.Property<Guid>("SellerId")
                         .HasColumnType("uuid")

@@ -49,6 +49,7 @@ const AdminOverviewPage = page(() => import('@/pages/admin/AdminOverviewPage'), 
 const AdminUsersPage = page(() => import('@/pages/admin/AdminUsersPage'), 'AdminUsersPage')
 const AdminAdsPage = page(() => import('@/pages/admin/AdminAdsPage'), 'AdminAdsPage')
 const AdminWithdrawalsPage = page(() => import('@/pages/admin/AdminWithdrawalsPage'), 'AdminWithdrawalsPage')
+const AdminPostPaymentsPage = page(() => import('@/pages/admin/AdminPostPaymentsPage'), 'AdminPostPaymentsPage')
 const AdminClaimsPage = page(() => import('@/pages/admin/AdminClaimsPage'), 'AdminClaimsPage')
 const AdminVacanciesPage = page(() => import('@/pages/admin/AdminVacanciesPage'), 'AdminVacanciesPage')
 const NotFoundPage = page(() => import('@/pages/NotFoundPage'), 'NotFoundPage')
@@ -85,13 +86,13 @@ export function AppRoutes() {
             <Route path="notifications" element={<NotificationsPage />} />
 
             <Route element={<RequireAuth allow={['Company', 'Individual']} />}>
+              <Route path="wallet" element={<WalletPage />} />
               <Route path="applications" element={<ApplicationsPage />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="messages/:id" element={<MessagesPage />} />
             </Route>
 
             <Route element={<RequireAuth allow={['Individual']} />}>
-              <Route path="wallet" element={<WalletPage />} />
               <Route path="inbox" element={<InboxPage />} />
             </Route>
 
@@ -105,6 +106,7 @@ export function AppRoutes() {
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<AdminOverviewPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
+                <Route path="post-payments" element={<AdminPostPaymentsPage />} />
                 <Route path="claims" element={<AdminClaimsPage />} />
                 <Route path="withdrawals" element={<AdminWithdrawalsPage />} />
                 <Route path="vacancies" element={<AdminVacanciesPage />} />

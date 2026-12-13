@@ -16,8 +16,6 @@ public record PayApplicantRequest(string? Note);
 
 public record DeclineClaimRequest(string Reason);
 
-/// <summary>The seller's bank or wallet; required only when the buyer paid from their wallet, so the admin can pay the seller.</summary>
-public record DeliveredRequest(string? PayoutMethod, string? PayoutAccountName, string? PayoutAccountNumber);
 
 /// <summary>An accepted applicant asks the company to pay them. Bound from multipart/form-data; the proof file is passed separately.</summary>
 public class ClaimPaymentRequest
@@ -195,7 +193,7 @@ public interface IApplicationService
     Task<ApplicationDto> UpdateStatusAsync(Guid id, UpdateApplicationStatusRequest request, CancellationToken ct = default);
 
     /// <summary>Seller marks an accepted product order as delivered.</summary>
-    Task<ApplicationDto> MarkDeliveredAsync(Guid id, DeliveredRequest request, CancellationToken ct = default);
+    Task<ApplicationDto> MarkDeliveredAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>Buyer confirms a delivered product arrived; the order is completed.</summary>
     Task<ApplicationDto> ConfirmReceivedAsync(Guid id, CancellationToken ct = default);

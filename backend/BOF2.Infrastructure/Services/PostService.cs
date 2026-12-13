@@ -1,5 +1,6 @@
 using BOF2.Application.Common;
 using BOF2.Application.Posts;
+using BOF2.Domain;
 using BOF2.Domain.Entities;
 using BOF2.Domain.Enums;
 using BOF2.Infrastructure.Persistence;
@@ -18,7 +19,8 @@ public class PostService(
 
     public async Task<PagedResult<PostDto>> GetFeedAsync(PostQuery query, CancellationToken ct = default)
     {
-        var posts = ApplyFilters(db.Posts.AsNoTracking(), query);
+        // Advertisements waiting for payment verification show only to their company and admins.
+        var posts = ApplyFilters(db.Posts.AsNoTracking().VisibleTo(currentUser.UserId, currentUser.IsAdmin), query);
 
         // Full Type 1 posts leave the feed; their company and admins still see them (marked closed).
         if (!currentUser.IsAdmin)
@@ -42,7 +44,8 @@ public class PostService(
 
     public async Task<PostDto> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        var post = await db.Posts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct)
+        var post = await db.Posts.AsNoTracking().VisibleTo(currentUser.UserId, currentUser.IsAdmin)
+                       .FirstOrDefaultAsync(p => p.Id == id, ct)
                    ?? throw new NotFoundException("Post not found.");
         return (await ToDtosAsync([post], ct))[0];
     }
@@ -100,6 +103,8 @@ public class PostService(
 
         var post = new Post { AuthorId = userId };
         Apply(post, request);
+        if (post.Type == PostType.Type1)
+            await SubmitPaymentAsync(post, request.TransactionId, ct);
 
         var saved = await SaveAllAsync(newMedia, ct);
         SetMedia(post, saved);
@@ -137,8 +142,18 @@ public class PostService(
             : request.KeepMedia.Where(u => !string.IsNullOrWhiteSpace(u) && current.Contains(u)).Distinct().ToList();
         EnsurePhotoCount(request.Type, keep.Count + newMedia.Count);
 
+        // Otherwise a free product post could be turned into an advertisement that was never paid for.
+        if (request.Type != post.Type)
+            throw FieldError("Type", "The post type can't be changed. Create a new post instead.");
+        // Once money is sent for a number of creators and a price, those two stay as paid.
+        if (post.PaymentStatus is PostPaymentStatus.Pending or PostPaymentStatus.Verified
+            && (request.MinimumNumber != post.MinimumNumber || request.MaximumPayment != post.MaximumPayment))
+            throw FieldError("MaximumPayment", "The number of creators and pay per creator can't change after you paid.");
+
         Apply(post, request);
         post.UpdatedAt = DateTime.UtcNow;
+        if (post.PaymentStatus == PostPaymentStatus.Rejected)
+            await SubmitPaymentAsync(post, request.TransactionId, ct);
 
         if (video is not null) ImageRules.EnsureValidVideo(video, "Video");
 
@@ -179,6 +194,9 @@ public class PostService(
         if (post.AuthorId != userId && !currentUser.IsAdmin)
             throw new ForbiddenException();
 
+        if (!currentUser.IsAdmin && post.PaymentStatus is PostPaymentStatus.Pending or PostPaymentStatus.Verified)
+            throw new ForbiddenException("You have paid for this post, so it can't be deleted. Contact the admin.");
+
         if (await db.Payments.AnyAsync(p => p.Application.PostId == id, ct))
             throw new ForbiddenException("This post has payments recorded against it, so it can't be deleted.");
         if (await db.Purchases.AnyAsync(p => p.Application.PostId == id && p.Status != PurchaseStatus.Refunded, ct))
@@ -189,6 +207,46 @@ public class PostService(
         foreach (var url in AllMedia(post))
             await fileStorage.DeleteAsync(url, ct);
         await fileStorage.DeleteAsync(post.VideoUrl, ct);
+    }
+
+    private static FieldErrorsException FieldError(string field, string message) =>
+        new(new Dictionary<string, string[]> { [field] = [message] });
+
+    /// <summary>
+    /// Records the company's payment for an advertisement and asks the admins to check it. The post stays
+    /// unpublished until one of them does. The changes are saved together with the post.
+    /// </summary>
+    private async Task SubmitPaymentAsync(Post post, string? transactionId, CancellationToken ct)
+    {
+        var id = transactionId?.Trim() ?? "";
+        if (id.Length < 4)
+            throw FieldError("TransactionId", "Pay using the QR code, then enter the transaction ID.");
+        if (!await db.PaymentSettings.AnyAsync(s => s.QrImageUrl != null, ct))
+            throw FieldError("TransactionId", "Payments aren't set up yet. Please contact the admin.");
+
+        var lower = id.ToLowerInvariant();
+        if (await db.Posts.AnyAsync(p => p.Id != post.Id && p.PaymentTransactionId!.ToLower() == lower
+                                         && (p.PaymentStatus == PostPaymentStatus.Pending || p.PaymentStatus == PostPaymentStatus.Verified), ct))
+            throw FieldError("TransactionId", "This transaction ID was already used for another post.");
+
+        var budget = post.MinimumNumber * post.MaximumPayment;
+        post.FeeAmount = PaymentRules.PlatformFee(budget);
+        post.PaymentAmount = budget + post.FeeAmount;
+        post.PaymentTransactionId = id;
+        post.PaymentStatus = PostPaymentStatus.Pending;
+        post.PaymentSubmittedAt = DateTime.UtcNow;
+        post.PaymentReviewedAt = null;
+        post.PaymentRejectReason = null;
+
+        var company = await db.Users.Where(u => u.Id == post.AuthorId)
+            .Select(u => u.CompanyProfile != null ? u.CompanyProfile.CompanyName : u.FullName)
+            .FirstAsync(ct);
+        var adminIds = await db.Users.Where(u => u.AccountType == AccountType.Admin && !u.IsDisabled).Select(u => u.Id).ToListAsync(ct);
+        foreach (var adminId in adminIds)
+            db.Notify(adminId, NotificationType.PostPaymentSubmitted,
+                $"{company} paid Rs. {post.PaymentAmount:N0} for \"{post.Title}\"",
+                $"Transaction ID {id}. Check the money arrived, then publish the post.", "/admin/post-payments",
+                actorId: post.AuthorId);
     }
 
     private static void Apply(Post post, PostFormRequest request)
@@ -294,6 +352,9 @@ public class PostService(
                 .ToDictionaryAsync(a => a.PostId, a => a.Summary, ct)
             : [];
 
+        var viewerId = currentUser.UserId;
+        var isAdmin = currentUser.IsAdmin;
+
         return posts.Select(p => new PostDto(
             p.Id, p.Type, p.Option, p.Title, p.MediaUrl,
             string.IsNullOrEmpty(p.ExtraMediaUrls) ? [] : p.ExtraMediaUrls.Split('|', StringSplitOptions.RemoveEmptyEntries),
@@ -309,6 +370,10 @@ public class PostService(
             applicationCounts.GetValueOrDefault(p.Id),
             PostTypeRules.ApplicationLimit(p.Type, p.MinimumNumber),
             PostTypeRules.ApplicationLimit(p.Type, p.MinimumNumber) is { } limit && applicationCounts.GetValueOrDefault(p.Id) >= limit,
-            myApplications.GetValueOrDefault(p.Id))).ToList();
+            myApplications.GetValueOrDefault(p.Id),
+            p.PaymentStatus != PostPaymentStatus.NotRequired && (isAdmin || p.AuthorId == viewerId)
+                ? new PostPaymentDto(p.PaymentStatus, p.PaymentAmount - p.FeeAmount, p.FeeAmount, p.PaymentAmount,
+                    p.PaymentTransactionId, p.PaymentSubmittedAt, p.PaymentReviewedAt, p.PaymentRejectReason)
+                : null)).ToList();
     }
 }

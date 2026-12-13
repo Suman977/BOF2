@@ -82,6 +82,7 @@ public class ApplicationService(
         await applyValidator.ValidateAndThrowAsync(request, ct);
 
         var post = await db.Posts.AsNoTracking()
+                       .VisibleTo(userId, isAdmin: false)
                        .Where(p => p.Id == postId)
                        .Select(p => new { p.AuthorId, p.Title, p.Type, p.MinimumNumber, p.MaximumPayment, p.WitnessContactNumber, Applied = p.Applications.Count() })
                        .FirstOrDefaultAsync(ct)
@@ -110,7 +111,10 @@ public class ApplicationService(
         var delivery = decimal.TryParse(post.WitnessContactNumber, out var charge) ? charge : 0;
         var total = post.MaximumPayment + delivery;
         if (isOrder && total > 0)
+        {
             application.OrderTotal = total;
+            application.DeliveryCharge = delivery;
+        }
         db.Applications.Add(application);
         if (!isOrder)
             db.Notify(post.AuthorId, NotificationType.ApplicationReceived,
@@ -292,6 +296,8 @@ public class ApplicationService(
 
         await TransitionAsync(id, from, request.Status, async () =>
         {
+            if (!isOrder && accepted)
+                await EnsureWithinPaidCreatorsAsync(application.PostId, ct);
             var refund = accepted ? null : await RefundAsync(id, ct);
             if (!isOrder && accepted)
             {
@@ -326,21 +332,11 @@ public class ApplicationService(
         return await GetAsync(id, ct);
     }
 
-    public async Task<ApplicationDto> MarkDeliveredAsync(Guid id, DeliveredRequest request, CancellationToken ct = default)
+    public async Task<ApplicationDto> MarkDeliveredAsync(Guid id, CancellationToken ct = default)
     {
         var application = await LoadAsCompanyAsync(id, ct);
         if (application.Post.Type.UsesPayments() || application.Status != ApplicationStatus.Accepted || application.DeliveredAt is not null)
             throw StatusError("Only an accepted product order can be marked delivered.");
-
-        var method = request.PayoutMethod?.Trim() ?? "";
-        var accountName = request.PayoutAccountName?.Trim() ?? "";
-        var accountNumber = request.PayoutAccountNumber?.Trim() ?? "";
-        var paidFromWallet = await db.Purchases.AnyAsync(p => p.ApplicationId == id && p.Status == PurchaseStatus.Held, ct);
-        if (paidFromWallet && (method.Length is 0 or > 60 || accountName.Length is 0 or > 100 || accountNumber.Length is 0 or > 60))
-            throw new FieldErrorsException(new Dictionary<string, string[]>
-            {
-                ["PayoutMethod"] = ["Add your bank or wallet details so the admin can pay you."],
-            });
 
         var companyId = application.Post.AuthorId;
         var applicantId = application.ApplicantId;
@@ -354,21 +350,6 @@ public class ApplicationService(
             db.Notify(applicantId, NotificationType.OrderDelivered, $"{company} delivered \"{title}\"",
                 "Open the order and tap \"I received it\" once you have it.", Link(id), actorId: companyId);
             AddMessage(id, companyId, $"\"{title}\" is marked delivered. Please tap \"I received it\" once you have it.");
-
-            // Wallet orders: the admin holds the money and can pay the seller now.
-            var held = await db.Purchases.Where(p => p.ApplicationId == id && p.Status == PurchaseStatus.Held)
-                .Select(p => (decimal?)p.Amount).FirstOrDefaultAsync(ct);
-            if (held is { } amount)
-            {
-                await db.Purchases.Where(p => p.ApplicationId == id)
-                    .ExecuteUpdateAsync(u => u
-                        .SetProperty(p => p.PayoutMethod, method)
-                        .SetProperty(p => p.PayoutAccountName, accountName)
-                        .SetProperty(p => p.PayoutAccountNumber, accountNumber), ct);
-                foreach (var adminId in await AdminIdsAsync(ct))
-                    db.Notify(adminId, NotificationType.OrderDelivered, $"\"{title}\" delivered: pay {company} Rs. {amount:N0}",
-                        $"Pay to {method} · {accountName} · {accountNumber}. Then mark the seller paid.", "/admin/claims", actorId: companyId);
-            }
         }, ct);
 
         return await GetAsync(id, ct);
@@ -394,7 +375,10 @@ public class ApplicationService(
                 .ExecuteUpdateAsync(u => u.SetProperty(a => a.Status, ApplicationStatus.Completed).SetProperty(a => a.UpdatedAt, DateTime.UtcNow), ct);
             if (moved == 0)
                 throw StatusError("This order was just changed. Refresh and check again.");
-            db.Notify(sellerId, NotificationType.OrderCompleted, $"{buyer} received \"{title}\"", "The order is completed.", Link(id), actorId: buyerId);
+            var money = await db.Purchases.Where(p => p.ApplicationId == id && p.Status == PurchaseStatus.Held)
+                .Select(p => (decimal?)p.Amount).FirstOrDefaultAsync(ct);
+            db.Notify(sellerId, NotificationType.OrderCompleted, $"{buyer} received \"{title}\"",
+                money is { } added ? $"Rs. {added:N0} was added to your wallet." : "The order is completed.", Link(id), actorId: buyerId);
             AddMessage(id, buyerId, $"I received \"{title}\". Thank you!");
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -432,6 +416,27 @@ public class ApplicationService(
     /// Moves an application between statuses only if nobody else moved it first (seller and buyer can act at
     /// the same moment), and saves the side effects in the same transaction.
     /// </summary>
+    /// <summary>
+    /// A prepaid advertisement can't hire more creators than the company paid for. Runs inside the hiring
+    /// transaction, after this application is already marked hired.
+    /// </summary>
+    private async Task EnsureWithinPaidCreatorsAsync(Guid postId, CancellationToken ct)
+    {
+        // A no-op write that locks the post row, so two hires at once are counted one after the other.
+        await db.Posts.Where(p => p.Id == postId)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.PaymentStatus, p => p.PaymentStatus), ct);
+
+        var post = await db.Posts.AsNoTracking().Where(p => p.Id == postId)
+            .Select(p => new { p.PaymentStatus, p.MinimumNumber })
+            .FirstAsync(ct);
+        if (post.PaymentStatus != PostPaymentStatus.Verified) return;
+
+        var hired = await db.Applications.CountAsync(a => a.PostId == postId
+            && (a.Status == ApplicationStatus.Accepted || a.Status == ApplicationStatus.Completed), ct);
+        if (hired > post.MinimumNumber)
+            throw StatusError($"You paid for {post.MinimumNumber} creator(s) and they are all hired.");
+    }
+
     private async Task TransitionAsync(Guid id, ApplicationStatus from, ApplicationStatus to, Func<Task> effects, CancellationToken ct)
     {
         var strategy = db.Database.CreateExecutionStrategy();

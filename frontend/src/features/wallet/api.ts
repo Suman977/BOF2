@@ -1,6 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { PagedResult, Purchase, Wallet, Withdrawal, WithdrawalStatus } from '@/lib/types'
+import type { PagedResult, Purchase, Sales, Wallet, Withdrawal, WithdrawalStatus } from '@/lib/types'
+
+/** Smallest cash withdrawal allowed. Must match WithdrawValidator.Minimum on the server. */
+export const MINIMUM_WITHDRAWAL = 10_000
 
 export const walletKeys = {
   all: ['wallet'] as const,
@@ -52,19 +55,18 @@ export function useProcessWithdrawal() {
   })
 }
 
+/** Company: product orders and the money from them. */
+export function useSales(enabled = true) {
+  return useQuery({
+    queryKey: [...walletKeys.all, 'sales'],
+    queryFn: async () => (await api.get<Sales>('/sales')).data,
+    enabled,
+  })
+}
+
 export function useAdminOrders() {
   return useQuery({
     queryKey: [...walletKeys.all, 'orders'],
     queryFn: async () => (await api.get<Purchase[]>('/admin/orders')).data,
-  })
-}
-
-export function useSettleOrder() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (id: string) => {
-      await api.post(`/admin/orders/${id}/settle`)
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: walletKeys.all }),
   })
 }

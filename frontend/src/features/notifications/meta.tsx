@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Banknote, BanknoteX, CircleCheckBig, CircleX, Hand, HandCoins, Mail, MessageCircleMore, PackageCheck, PackageX, ShoppingBag, ThumbsUp, Truck, UserPlus, Wallet } from 'lucide-react'
+import { Banknote, BanknoteX, CircleCheckBig, CircleX, Hand, HandCoins, Mail, Megaphone, MessageCircleMore, PackageCheck, PackageX, ShoppingBag, ThumbsUp, Truck, UserPlus, Wallet } from 'lucide-react'
 import type { NotificationType } from '@/lib/types'
 
 /**
@@ -19,6 +19,9 @@ export const notificationMeta: Record<NotificationType, { category: string; icon
   OrderDeclined: { category: 'Order cancelled', icon: <PackageX />, className: 'bg-red-100 text-red-700', action: 'View order' },
   OrderDelivered: { category: 'Order delivered', icon: <Truck />, className: 'bg-amber-100 text-amber-700', action: 'Open order' },
   OrderCompleted: { category: 'Order completed', icon: <PackageCheck />, className: 'bg-emerald-100 text-emerald-700', action: 'View order' },
+  PostPaymentSubmitted: { category: 'Post payment', icon: <Wallet />, className: 'bg-amber-100 text-amber-700', action: 'Verify payment' },
+  PostPublished: { category: 'Post published', icon: <Megaphone />, className: 'bg-emerald-100 text-emerald-700', action: 'View post' },
+  PostPaymentRejected: { category: 'Payment not verified', icon: <BanknoteX />, className: 'bg-red-100 text-red-700', action: 'Fix payment' },
   NewMessage: { category: 'Message', icon: <MessageCircleMore />, className: 'bg-sky-100 text-sky-700', action: 'Reply' },
   WithdrawalRequested: { category: 'Withdrawal request', icon: <Wallet />, className: 'bg-accent-100 text-accent-700', action: 'Verify' },
   WithdrawalPaid: { category: 'Withdrawal done', icon: <Banknote />, className: 'bg-emerald-100 text-emerald-700', action: 'Open wallet' },

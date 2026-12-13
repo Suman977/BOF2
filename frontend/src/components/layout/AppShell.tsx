@@ -46,7 +46,7 @@ function useNavItems(): NavItem[] {
   // Chat with companies / applicants. Notifications stay in the bell; conversations live here.
   if (canPost || isIndividual)
     items.push({ to: '/messages', label: 'Messages', short: 'Chats', icon: <MessageCircle className="size-5" />, badge: chatUnread, mobile: true })
-  if (isIndividual) items.push({ to: '/wallet', label: 'Wallet', icon: <Wallet className="size-5" />, mobile: true })
+  if (canPost || isIndividual) items.push({ to: '/wallet', label: 'Wallet', icon: <Wallet className="size-5" />, mobile: true })
   if (isIndividual) items.push({ to: '/inbox', label: 'Inbox', icon: <Inbox className="size-5" />, badge: inboxUnread })
   if (canPost) items.push({ to: '/invitations', label: 'Invitations', short: 'Invite', icon: <Mail className="size-5" /> })
   items.push({ to: '/notifications', label: 'Notifications', icon: <Bell className="size-5" />, badge: unread })
@@ -105,7 +105,7 @@ function UserMenu() {
         <MenuItem to={`/u/${user.id}`} icon={<UserRound className="size-4" />}>
           My profile
         </MenuItem>
-        {user.accountType === 'Individual' && (
+        {(user.accountType === 'Individual' || user.accountType === 'Company') && (
           <MenuItem to="/wallet" icon={<Wallet className="size-4" />}>
             Wallet
           </MenuItem>
@@ -221,7 +221,7 @@ export function AppShell() {
           )}
           {/* The free space under the menu: wallet for individuals, pending applicants for companies. */}
           <div className="pt-5">
-            {user?.accountType === 'Individual' && <WalletCard />}
+            {(user?.accountType === 'Individual' || canPost) && <WalletCard />}
             {canPost && <PendingApplicantsCard />}
           </div>
         </nav>

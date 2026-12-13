@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
     public DbSet<IndividualProfile> IndividualProfiles => Set<IndividualProfile>();
     public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PaymentSettings> PaymentSettings => Set<PaymentSettings>();
     public DbSet<Reaction> Reactions => Set<Reaction>();
     public DbSet<Feedback> Feedbacks => Set<Feedback>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -78,6 +79,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(p => p.VideoUrl).HasMaxLength(500);
             e.Property(p => p.SocialMediaIds).HasMaxLength(500);
             e.Property(p => p.MaximumPayment).HasPrecision(12, 2);
+            e.Property(p => p.PaymentAmount).HasPrecision(18, 2);
+            e.Property(p => p.FeeAmount).HasPrecision(18, 2);
+            e.Property(p => p.PaymentTransactionId).HasMaxLength(100);
+            e.Property(p => p.PaymentRejectReason).HasMaxLength(300);
+            e.HasIndex(p => p.PaymentStatus);
             e.Property(p => p.ContactNumber).HasMaxLength(20);
             e.Property(p => p.Province).HasMaxLength(50);
             e.Property(p => p.District).HasMaxLength(50);
@@ -86,6 +92,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasIndex(p => p.CreatedAt);
             e.HasIndex(p => new { p.AuthorId, p.CreatedAt });
             e.HasIndex(p => new { p.Province, p.District });
+        });
+
+        builder.Entity<PaymentSettings>(e =>
+        {
+            e.Property(s => s.Id).ValueGeneratedNever();
+            e.Property(s => s.QrImageUrl).HasMaxLength(500);
+            e.Property(s => s.AccountName).HasMaxLength(150);
+            e.Property(s => s.Instructions).HasMaxLength(500);
         });
 
         builder.Entity<Reaction>(e =>
@@ -142,6 +156,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(a => a.PayoutAccountName).HasMaxLength(100);
             e.Property(a => a.PayoutAccountNumber).HasMaxLength(60);
             e.Property(a => a.OrderTotal).HasPrecision(12, 2);
+            e.Property(a => a.DeliveryCharge).HasPrecision(12, 2);
         });
 
         builder.Entity<Purchase>(e =>
@@ -152,9 +167,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(p => p.Seller).WithMany().HasForeignKey(p => p.SellerId).OnDelete(DeleteBehavior.Restrict);
             e.Property(p => p.Amount).HasPrecision(12, 2);
             e.Property(p => p.Status).HasConversion<string>().HasMaxLength(10);
-            e.Property(p => p.PayoutMethod).HasMaxLength(60);
-            e.Property(p => p.PayoutAccountName).HasMaxLength(100);
-            e.Property(p => p.PayoutAccountNumber).HasMaxLength(60);
             e.HasIndex(p => new { p.BuyerId, p.CreatedAt });
         });
 

@@ -5,12 +5,15 @@ import { z } from 'zod'
 import { Check, ChevronDown, ImagePlus, Video, X } from 'lucide-react'
 import { Alert, Button, Card, Checkbox, Field, FieldError, FormSection, Input, Textarea } from '@/components/ui'
 import { LocationFields } from '@/features/locations/LocationFields'
+import { usePaymentInfo } from '@/features/postPayments/api'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { shrinkImage } from '@/lib/image'
 import { cn } from '@/lib/cn'
+import { formatMoney } from '@/lib/format'
 import { applyServerErrors } from '@/lib/formErrors'
 import type { Post } from '@/lib/types'
 import { useSavePost } from './api'
+import { PaymentSection } from './PaymentSection'
 import { defaultPostOption, postOptions, postTypes, promotionalActivities } from './labels'
 
 const genderOptions = [
@@ -67,6 +70,8 @@ const schema = z
     province: z.string(),
     district: z.string(),
     localLevel: z.string(),
+    // Advertisement posts: the payment made to the admin's QR code. The server checks it.
+    transactionId: z.string().trim().max(100).optional(),
   })
   .refine((v) => v.type !== 'Type1' || v.option, { path: ['option'], message: 'Choose option A or B' })
   .refine((v) => v.isFromAnywhere || v.province, { path: ['province'], message: 'Select a province' })
@@ -80,8 +85,9 @@ const schema = z
     path: ['witnessContactNumber'],
     message: 'Enter a number',
   })
-  .refine((v) => v.type === 'Type2' || !!v.socialMediaIds, { path: ['socialMediaIds'], message: 'Enter your social media ID' })
+  .refine((v) => v.type === 'Type2' || !!v.socialMediaIds, { path: ['socialMediaIds'], message: 'Fill in Tag To' })
   .refine((v) => v.type === 'Type2' || v.minimumNumber !== undefined, { path: ['minimumNumber'], message: 'Enter a number' })
+  .refine((v) => v.type !== 'Type1' || v.maximumPayment > 0, { path: ['maximumPayment'], message: 'Enter the pay per creator' })
 
 type Values = z.infer<typeof schema>
 const fieldNames: (keyof Values)[] = [
@@ -99,6 +105,7 @@ const fieldNames: (keyof Values)[] = [
   'province',
   'district',
   'localLevel',
+  'transactionId',
 ]
 
 /** Dropdown for one promotional activity; its full wording is saved as the post title. */
@@ -259,6 +266,17 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
   const clearDistrict = useCallback(() => setValue('district', ''), [setValue])
   const clearLocalLevel = useCallback(() => setValue('localLevel', ''), [setValue])
 
+  // A new advertisement is paid for before it is published; a rejected payment is sent again.
+  const paymentStatus = post?.payment?.status
+  const needsPayment = selectedType === 'Type1' && (!post || paymentStatus === 'Rejected')
+  // Money already sent: the number of creators and the pay stay as paid.
+  const amountsLocked = paymentStatus === 'Pending' || paymentStatus === 'Verified'
+  const paymentInfo = usePaymentInfo(needsPayment)
+  const creators = watch('minimumNumber') || 0
+  const pay = watch('maximumPayment') || 0
+  const transactionId = watch('transactionId')?.trim() ?? ''
+  const paymentReady = !needsPayment || (!!paymentInfo.data?.qrImageUrl && creators > 0 && pay > 0 && transactionId.length >= 4)
+
 
 
   const maxPhotos: number = 6
@@ -326,6 +344,7 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
       else form.append('keepMedia', '')
     }
     photos.forEach((p) => p.file && form.append('newMedia', p.file))
+    if (needsPayment && values.transactionId) form.append('transactionId', values.transactionId)
     if (video?.file) form.append('video', video.file)
     else if (!video && post?.videoUrl) form.append('removeVideo', 'true')
 
@@ -340,11 +359,16 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-5">
       {formError && <Alert>{formError}</Alert>}
+      {paymentStatus === 'Rejected' && (
+        <Alert>
+          Your payment was not verified: {post?.payment?.rejectReason} Send the correct transaction ID below.
+        </Alert>
+      )}
 
       <Card className="space-y-6 p-5 sm:p-7">
         <FormSection title="Post type">
           <div className="grid grid-cols-2 gap-3" role="radiogroup">
-            {postTypes.map((t) => (
+            {postTypes.filter((t) => !post || t.value === post.type).map((t) => (
               <label
                 key={t.value}
                 className={cn(
@@ -532,13 +556,18 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!isType2 && (
               <Field label="The maximum number of creators who will be paid" htmlFor="minimumNumber" error={errors.minimumNumber?.message}>
-                <Input id="minimumNumber" type="number" inputMode="numeric" min={1} {...register('minimumNumber', { valueAsNumber: true })} aria-invalid={!!errors.minimumNumber} />
+                <Input id="minimumNumber" type="number" inputMode="numeric" min={1} readOnly={amountsLocked} {...register('minimumNumber', { valueAsNumber: true })} aria-invalid={!!errors.minimumNumber} />
               </Field>
             )}
             <Field label={isType2 ? 'Price (Rs.)' : 'Maximum payment per creator (Rs.)'} htmlFor="maximumPayment" error={errors.maximumPayment?.message}>
-              <Input id="maximumPayment" type="number" inputMode="decimal" min={0} step="1" {...register('maximumPayment', { valueAsNumber: true })} aria-invalid={!!errors.maximumPayment} />
+              <Input id="maximumPayment" type="number" inputMode="decimal" min={0} step="1" readOnly={amountsLocked} {...register('maximumPayment', { valueAsNumber: true })} aria-invalid={!!errors.maximumPayment} />
             </Field>
           </div>
+          {amountsLocked && (
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
+              You paid {formatMoney(post!.payment!.total)} for this post, so the number of creators and the pay can't be changed.
+            </p>
+          )}
           {isType2 ? (
             <>
               <Field label="Contact number" htmlFor="contactNumber" error={errors.contactNumber?.message} hint="Phone number people can call about this post.">
@@ -581,7 +610,7 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
                 <input type="hidden" {...register('witnessContactNumber')} />
                 <MediaPicker value={watch('witnessContactNumber') ?? ''} onChange={(value) => setValue('witnessContactNumber', value, { shouldValidate: true })} />
               </Field>
-              <Field label="Your social media ID" htmlFor="socialMediaIds" error={errors.socialMediaIds?.message} hint="Mention your social media IDs or page links.">
+              <Field label="Tag To" htmlFor="socialMediaIds" error={errors.socialMediaIds?.message} hint="Mention your social media IDs or page links.">
                 <Textarea id="socialMediaIds" rows={3} maxLength={500} placeholder="e.g. Facebook: @yourpage, TikTok: @yourid" {...register('socialMediaIds')} aria-invalid={!!errors.socialMediaIds} />
               </Field>
             </>
@@ -610,12 +639,25 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
         </FormSection>
       </Card>
 
-      <div className="flex justify-end gap-3">
+      {needsPayment && (
+        <PaymentSection
+          info={paymentInfo.data}
+          loading={paymentInfo.isLoading}
+          error={paymentInfo.error}
+          creators={creators}
+          pay={pay}
+          register={register('transactionId')}
+          fieldError={errors.transactionId?.message}
+        />
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {needsPayment && !paymentReady && <p className="mr-auto text-xs text-slate-500">Pay and enter the transaction ID to enable publishing.</p>}
         <Button variant="secondary" onClick={() => window.history.back()}>
           Cancel
         </Button>
-        <Button type="submit" loading={isSubmitting} className="min-w-32">
-          {post ? 'Save changes' : 'Publish post'}
+        <Button type="submit" loading={isSubmitting} disabled={!paymentReady} className="min-w-32">
+          {!post ? 'Publish post' : needsPayment ? 'Send payment again' : 'Save changes'}
         </Button>
       </div>
     </form>
