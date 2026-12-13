@@ -7,7 +7,7 @@ namespace BOF2.Api.Controllers;
 
 [ApiController]
 [Route("api/wallet")]
-[Authorize(Roles = Roles.Individual)]
+[Authorize(Roles = Roles.Individual + "," + Roles.Company)]
 public class WalletController(IWalletService wallet) : ControllerBase
 {
     [HttpGet]

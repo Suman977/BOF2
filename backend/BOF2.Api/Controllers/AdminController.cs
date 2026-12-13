@@ -55,13 +55,6 @@ public class AdminController(IAdminService admin, IAdService ads, IWalletService
     [HttpGet("orders")]
     public Task<IReadOnlyList<PurchaseDto>> GetOrders(CancellationToken ct) => wallet.ListPurchasesAsync(ct);
 
-    [HttpPost("orders/{id:guid}/settle")]
-    public async Task<IActionResult> SettleOrder(Guid id, CancellationToken ct)
-    {
-        await wallet.SettlePurchaseAsync(id, ct);
-        return NoContent();
-    }
-
     [HttpGet("vacancies")]
     public Task<IReadOnlyList<VacancyDto>> GetVacancies(CancellationToken ct) => vacancies.ListAllAsync(ct);
 

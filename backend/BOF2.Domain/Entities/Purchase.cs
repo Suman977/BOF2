@@ -3,8 +3,8 @@ using BOF2.Domain.Enums;
 namespace BOF2.Domain.Entities;
 
 /// <summary>
-/// A product bought with wallet money. The amount leaves the buyer's wallet at once; the admin then pays the seller
-/// and marks it settled. If the seller declines the order first, it is refunded to the buyer.
+/// A product bought with wallet money. The amount leaves the buyer's wallet at once and reaches the seller's
+/// wallet after delivery (see WalletQueries.ReleasedSales). If the order is declined first, it is refunded.
 /// </summary>
 public class Purchase
 {
@@ -21,10 +21,6 @@ public class Purchase
 
     public decimal Amount { get; set; }
 
-    /// <summary>Where the admin pays the seller; given when the order is marked delivered. Only the admin sees it.</summary>
-    public string? PayoutMethod { get; set; }
-    public string? PayoutAccountName { get; set; }
-    public string? PayoutAccountNumber { get; set; }
     public PurchaseStatus Status { get; set; } = PurchaseStatus.Held;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

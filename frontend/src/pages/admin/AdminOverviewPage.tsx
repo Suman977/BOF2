@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Banknote, Building2, ClipboardList, FileText, Megaphone, MessageCircle, UserRound, Users } from 'lucide-react'
+import { Banknote, Building2, ClipboardList, FileText, Megaphone, PiggyBank, MessageCircle, UserRound, Users } from 'lucide-react'
 import { Alert, Card, Skeleton } from '@/components/ui'
 import { useAdminStats } from '@/features/admin/api'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -25,6 +25,7 @@ export function AdminOverviewPage() {
       icon: <Banknote className="size-5" />,
       hint: s && `${formatMoney(s.pendingWithdrawalAmount)} to pay · ${formatMoney(s.totalPaidOut)} paid out`,
     },
+    { label: 'Posts to verify', value: s?.pendingPostPayments, icon: <PiggyBank className="size-5" />, hint: s && `${formatMoney(s.platformFeeEarned)} fee earned` },
     { label: 'Feedback', value: s?.totalFeedback, icon: <MessageCircle className="size-5" /> },
     { label: 'Running ads', value: s?.activeAds, icon: <Megaphone className="size-5" /> },
   ]

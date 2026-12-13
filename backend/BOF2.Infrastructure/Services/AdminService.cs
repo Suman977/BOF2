@@ -38,7 +38,10 @@ public class AdminService(AppDbContext db, ICurrentUser currentUser) : IAdminSer
                 .SumAsync(w => (decimal?)w.Amount, ct) ?? 0,
             PendingClaims: await db.Applications.CountAsync(a => a.Status == ApplicationStatus.Accepted && a.ClaimedAmount != null && a.ClaimApprovedAt != null, ct),
             PendingClaimAmount: await db.Applications.Where(a => a.Status == ApplicationStatus.Accepted && a.ClaimedAmount != null && a.ClaimApprovedAt != null)
-                .SumAsync(a => a.ClaimedAmount, ct) ?? 0);
+                .SumAsync(a => a.ClaimedAmount, ct) ?? 0,
+            PendingPostPayments: await db.Posts.CountAsync(p => p.PaymentStatus == PostPaymentStatus.Pending, ct),
+            PlatformFeeEarned: await db.Posts.Where(p => p.PaymentStatus == PostPaymentStatus.Verified)
+                .SumAsync(p => (decimal?)p.FeeAmount, ct) ?? 0);
     }
 
     public async Task<PagedResult<AdminUserDto>> GetUsersAsync(AdminUserQuery query, CancellationToken ct = default)

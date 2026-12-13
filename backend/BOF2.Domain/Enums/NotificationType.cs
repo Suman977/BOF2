@@ -20,5 +20,8 @@ public enum NotificationType
     OrderAccepted = 16,
     OrderDeclined = 17,
     OrderDelivered = 18,
-    OrderCompleted = 19
+    OrderCompleted = 19,
+    PostPaymentSubmitted = 20,
+    PostPublished = 21,
+    PostPaymentRejected = 22
 }

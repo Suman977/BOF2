@@ -5,7 +5,6 @@ import { walletKeys } from '@/features/wallet/api'
 import { api } from '@/lib/api'
 import type { Application, ApplicationKind, ApplicationMessage, ApplicationPost, ApplicationStatus, PagedResult, PostType } from '@/lib/types'
 import type { ApplicationStage } from './labels'
-import type { Payout } from './PayoutFields'
 
 export const applicationKeys = {
   all: ['applications'] as const,
@@ -114,8 +113,8 @@ export function useOrderAction() {
   const sync = useSyncApplication()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, action, payout }: { id: string; action: 'delivered' | 'received' | 'cancel'; payout?: Payout }) =>
-      (await api.post<Application>(`/applications/${id}/order/${action}`, payout ?? {})).data,
+    mutationFn: async ({ id, action }: { id: string; action: 'delivered' | 'received' | 'cancel' }) =>
+      (await api.post<Application>(`/applications/${id}/order/${action}`)).data,
     onSuccess: (application) => {
       sync(application)
       void queryClient.invalidateQueries({ queryKey: walletKeys.all })

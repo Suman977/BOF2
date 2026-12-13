@@ -12,7 +12,6 @@ import { useApproveClaim, useDeclineClaim, useOrderAction, usePayApplicant, useS
 import { ClaimPaymentDialog } from './ClaimPaymentDialog'
 import { JobProgress } from './JobProgress'
 import { PayoutBox } from './PayoutBox'
-import { PayoutFields, usePayout } from './PayoutFields'
 import { stageMetaOf, stageOf, type Tone } from './labels'
 
 /**
@@ -72,8 +71,8 @@ function OrderPayment({ application: a, isCompany }: { application: Application;
   let text: string
   if (a.orderStatus === 'Refunded') text = `${amount} was returned to the buyer’s wallet.`
   else if (a.status === 'Rejected') return null
-  else if (a.orderStatus === 'Settled') text = isCompany ? `Wallet payment ${amount}: the admin has paid you.` : `You paid ${amount} from your wallet.`
-  else if (a.orderStatus === 'Held') text = isCompany ? `Wallet payment ${amount}: the admin pays you after delivery.` : `You paid ${amount} from your wallet.`
+  else if (a.orderStatus === 'Settled') text = isCompany ? `Wallet payment ${amount}: paid to you.` : `You paid ${amount} from your wallet.`
+  else if (a.orderStatus === 'Held') text = isCompany ? `Wallet payment ${amount}: added to your wallet after the buyer confirms receipt.` : `You paid ${amount} from your wallet.`
   else if (!amount) text = 'Cash on delivery. Agree on the price in chat.'
   else if (done) text = `Cash on delivery: ${amount}.`
   else text = isCompany ? `Cash on delivery: collect ${amount} when you deliver.` : `Cash on delivery: pay ${amount} when it arrives.`
@@ -394,9 +393,8 @@ export function JobActions({ application: a }: { application: Application }) {
         danger={asking?.to === 'Rejected'}
         loading={setStatus.isPending}
       />
-      {dialog === 'delivered' && a.orderStatus === 'Held' && <DeliverDialog application={a} onClose={() => setDialog(null)} />}
       <ConfirmDialog
-        open={!!step && !(dialog === 'delivered' && a.orderStatus === 'Held')}
+        open={!!step}
         onClose={() => setDialog(null)}
         onConfirm={() =>
           step &&
@@ -446,52 +444,6 @@ export function JobActions({ application: a }: { application: Application }) {
         />
       )}
     </>
-  )
-}
-
-/** Wallet orders: the seller says where the admin should pay them while marking the order delivered. */
-function DeliverDialog({ application: a, onClose }: { application: Application; onClose: () => void }) {
-  const order = useOrderAction()
-  const payout = usePayout()
-  const [error, setError] = useState<string>()
-
-  const submit = () => {
-    setError(undefined)
-    order.mutate(
-      { id: a.id, action: 'delivered', payout: payout.value },
-      {
-        onSuccess: () => {
-          toast.success('Marked delivered. The buyer and the admin were notified.')
-          onClose()
-        },
-        onError: (e) => setError(getProblem(e)?.errors?.PayoutMethod?.[0] ?? getProblem(e)?.errors?.Status?.[0] ?? getErrorMessage(e)),
-      },
-    )
-  }
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="sm"
-      title="Mark as delivered"
-      description={`The buyer paid ${formatMoney(a.orderAmount ?? 0)} from their wallet. Tell the admin where to pay you.`}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="accent" loading={order.isPending} disabled={!payout.ready} onClick={submit}>
-            Mark delivered
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-        <PayoutFields id={a.id} payout={payout} />
-      </div>
-    </Dialog>
   )
 }
 

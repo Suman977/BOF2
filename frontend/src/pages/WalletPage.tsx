@@ -4,6 +4,8 @@ import { ArrowDownLeft, ArrowUpRight, Banknote, Wallet as WalletIcon } from 'luc
 import { Alert, Badge, Button, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui'
 import { WithRail } from '@/components/layout/AppShell'
 import { withdrawalStatusMeta } from '@/features/applications/labels'
+import { useAuth } from '@/features/auth/AuthContext'
+import { SalesSection } from '@/features/wallet/SalesSection'
 import { useWallet } from '@/features/wallet/api'
 import { WithdrawDialog } from '@/features/wallet/WithdrawDialog'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -14,6 +16,7 @@ import { FeedRail } from './FeedRail'
 export function WalletPage() {
   useDocumentTitle('Wallet')
   const wallet = useWallet()
+  const { canPost } = useAuth()
   const [open, setOpen] = useState(false)
   const w = wallet.data
   const pending = w?.withdrawals.some((x) => x.status === 'Pending')
@@ -22,11 +25,11 @@ export function WalletPage() {
     <WithRail rail={<FeedRail />}>
       <PageHeader
         title="Wallet"
-        description="Money companies pay you lands here. Request a cash withdrawal and the admin sends it to your bank or wallet."
+        description={`${canPost ? 'Money from your product sales, delivery charges included,' : 'Money companies pay you'} lands here. Request a cash withdrawal and the admin sends it to your bank or wallet.`}
         actions={
           w && (
-            <Button variant="accent" icon={<Banknote className="size-4" />} disabled={w.balance < 100 || pending}
-              title={pending ? 'You already have a pending withdrawal. Wait until the admin flags it Done or Rejected.' : w.balance < 100 ? 'Minimum withdrawal is Rs. 100' : undefined}
+            <Button variant="accent" icon={<Banknote className="size-4" />} disabled={w.balance <= 0 || pending}
+              title={pending ? 'You already have a pending withdrawal. Wait until the admin flags it Done or Rejected.' : undefined}
               onClick={() => setOpen(true)}>
               Cash withdraw
             </Button>
@@ -50,56 +53,62 @@ export function WalletPage() {
             <Stat label="Withdrawn" value={formatMoney(w.totalWithdrawn)} hint={w.pendingWithdrawal > 0 ? `${formatMoney(w.pendingWithdrawal)} pending` : undefined} />
           </div>
 
-          <Section title="Payments received">
-            {w.recentPayments.length === 0 ? (
-              <EmptyState icon={<WalletIcon className="size-6" />} title="No payments yet" description="Apply to posts. When a company accepts and pays you, the money appears here." />
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {w.recentPayments.map((p) => (
-                  <Row
-                    key={p.id}
-                    icon={<ArrowDownLeft className="size-4 text-emerald-600" />}
-                    title={<>Received from {p.payer.displayName}</>}
-                    subtitle={
-                      <>
-                        <Link to={`/posts/${p.postId}`} className="hover:underline">
-                          {p.postTitle}
-                        </Link>
-                        {p.note && ` · ${p.note}`} · {formatDate(p.createdAt)}
-                      </>
-                    }
-                    amount={<span className="text-emerald-700">+{formatMoney(p.amount)}</span>}
-                  />
-                ))}
-              </ul>
-            )}
-          </Section>
+          {canPost ? (
+            <SalesSection />
+          ) : (
+            <>
+              <Section title="Payments received">
+                {w.recentPayments.length === 0 ? (
+                  <EmptyState icon={<WalletIcon className="size-6" />} title="No payments yet" description="Apply to posts. When a company accepts and pays you, the money appears here." />
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {w.recentPayments.map((p) => (
+                      <Row
+                        key={p.id}
+                        icon={<ArrowDownLeft className="size-4 text-emerald-600" />}
+                        title={<>Received from {p.payer.displayName}</>}
+                        subtitle={
+                          <>
+                            <Link to={`/posts/${p.postId}`} className="hover:underline">
+                              {p.postTitle}
+                            </Link>
+                            {p.note && ` · ${p.note}`} · {formatDate(p.createdAt)}
+                          </>
+                        }
+                        amount={<span className="text-emerald-700">+{formatMoney(p.amount)}</span>}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </Section>
 
-          <Section title="Products bought">
-            {w.purchases.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-slate-500">Nothing bought yet. Use your balance on Buy Products posts.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {w.purchases.map((x) => (
-                  <Row
-                    key={x.id}
-                    icon={<ArrowUpRight className="size-4 text-slate-500" />}
-                    title={<>Bought from {x.seller.displayName}</>}
-                    subtitle={
-                      <>
-                        <Link to={`/posts/${x.postId}`} className="hover:underline">
-                          {x.postTitle}
-                        </Link>{' '}
-                        · {formatDate(x.createdAt)}
-                        {x.status === 'Refunded' ? ' · refunded' : x.deliveredAt ? ' · delivered' : ' · waiting for delivery'}
-                      </>
-                    }
-                    amount={<span className={x.status === 'Refunded' ? 'text-slate-400 line-through' : 'text-slate-900'}>−{formatMoney(x.amount)}</span>}
-                  />
-                ))}
-              </ul>
-            )}
-          </Section>
+              <Section title="Products bought">
+                {w.purchases.length === 0 ? (
+                  <p className="px-5 py-6 text-sm text-slate-500">Nothing bought yet. Use your balance on Buy Products posts.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {w.purchases.map((x) => (
+                      <Row
+                        key={x.id}
+                        icon={<ArrowUpRight className="size-4 text-slate-500" />}
+                        title={<>Bought from {x.seller.displayName}</>}
+                        subtitle={
+                          <>
+                            <Link to={`/posts/${x.postId}`} className="hover:underline">
+                              {x.postTitle}
+                            </Link>{' '}
+                            · {formatDate(x.createdAt)}
+                            {x.status === 'Refunded' ? ' · refunded' : x.deliveredAt ? ' · delivered' : ' · waiting for delivery'}
+                          </>
+                        }
+                        amount={<span className={x.status === 'Refunded' ? 'text-slate-400 line-through' : 'text-slate-900'}>−{formatMoney(x.amount)}</span>}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </Section>
+            </>
+          )}
 
           <Section title="Withdrawals">
             {w.withdrawals.length === 0 ? (

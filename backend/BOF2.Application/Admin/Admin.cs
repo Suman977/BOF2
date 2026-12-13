@@ -18,7 +18,9 @@ public record AdminStatsDto(
     decimal PendingWithdrawalAmount,
     decimal TotalPaidOut,
     int PendingClaims,
-    decimal PendingClaimAmount);
+    decimal PendingClaimAmount,
+    int PendingPostPayments,
+    decimal PlatformFeeEarned);
 
 public record AdminUserDto(
     Guid Id,

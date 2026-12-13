@@ -42,9 +42,6 @@ export function FeedPage() {
     <WithRail rail={<FeedRail />}>
       <div className="mb-5">
         <h1 className="text-2xl font-bold">Feed</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {canPost ? 'Your jobs and other companies’ posts across Nepal.' : 'Jobs from companies across Nepal. Apply to the ones you like.'}
-        </p>
       </div>
       {/* On wide screens the vacancies live in the right rail instead. */}
       <VacancyList className="mb-5 xl:hidden" />

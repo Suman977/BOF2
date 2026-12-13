@@ -112,7 +112,8 @@ public class UserService(
 
     private async Task<PublicProfileDto> ToPublicAsync(AppUser user, CancellationToken ct)
     {
-        var postCount = await db.Posts.CountAsync(p => p.AuthorId == user.Id, ct);
+        // Only published posts count.
+        var postCount = await db.Posts.VisibleTo(null, isAdmin: false).CountAsync(p => p.AuthorId == user.Id, ct);
         return new PublicProfileDto(
             user.Id,
             user.FullName,

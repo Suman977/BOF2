@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownLeft, Banknote, Clock } from 'lucide-react'
 import { Button, Card, Skeleton } from '@/components/ui'
+import { useAuth } from '@/features/auth/AuthContext'
 import { formatDate, formatMoney } from '@/lib/format'
-import { useWallet } from './api'
+import { useSales, useWallet } from './api'
 import { WithdrawDialog } from './WithdrawDialog'
 
 export function WalletCard() {
   const wallet = useWallet()
+  const { canPost } = useAuth()
+  const sales = useSales(canPost).data
   const [open, setOpen] = useState(false)
   const w = wallet.data
 
@@ -21,6 +24,10 @@ export function WalletCard() {
     )
 
   const pending = w.withdrawals.find((x) => x.status === 'Pending')
+  // Individuals are paid by companies; companies earn when buyers pay for products.
+  const received = canPost
+    ? (sales?.orders ?? []).filter((o) => o.status === 'Available' || o.status === 'Paid').map((o) => ({ id: o.applicationId, name: o.buyerName, date: o.orderedAt, amount: o.total }))
+    : w.recentPayments.map((p) => ({ id: p.id, name: p.payer.displayName, date: p.createdAt, amount: p.amount }))
 
   return (
     <Card className="overflow-hidden">
@@ -31,16 +38,16 @@ export function WalletCard() {
 
       <div className="px-4 py-3">
         <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Received from</p>
-        {w.recentPayments.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">When a company pays you, it shows up here.</p>
+        {received.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-500">{canPost ? 'Money from product sales shows up here.' : 'When a company pays you, it shows up here.'}</p>
         ) : (
           <ul className="mt-2 space-y-2">
-            {w.recentPayments.slice(0, 3).map((p) => (
+            {received.slice(0, 3).map((p) => (
               <li key={p.id} className="flex items-start gap-2 text-sm">
                 <ArrowDownLeft className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-slate-800">{p.payer.displayName}</p>
-                  <p className="text-[11px] text-slate-500">{formatDate(p.createdAt)}</p>
+                  <p className="truncate font-medium text-slate-800">{p.name}</p>
+                  <p className="text-[11px] text-slate-500">{formatDate(p.date)}</p>
                 </div>
                 <span className="font-semibold text-emerald-700 tabular-nums">+{formatMoney(p.amount)}</span>
               </li>
@@ -62,8 +69,8 @@ export function WalletCard() {
           size="sm"
           className="mt-3 w-full"
           icon={<Banknote className="size-4" />}
-          disabled={w.balance < 100 || !!pending}
-          title={pending ? 'Wait until your pending withdrawal is paid' : w.balance < 100 ? 'Minimum withdrawal is Rs. 100' : undefined}
+          disabled={w.balance <= 0 || !!pending}
+          title={pending ? 'Wait until your pending withdrawal is paid' : undefined}
           onClick={() => setOpen(true)}
         >
           Cash withdraw
