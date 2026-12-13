@@ -183,8 +183,8 @@ export function PostCard({
           <PostMedia post={post} onDownload={downloadPhoto} downloading={downloading} />
         </div>
         <div className="flex flex-col">
-          {/* Buyers looking at a product don't need the "Requirement" heading. */}
-          {!(isCompact && isIndividual) && (
+          {/* Products don't need the "Requirement" heading. */}
+          {!isCompact && (
             <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-brand-700">
               <ListChecks className="size-4" aria-hidden />
               Requirement
@@ -203,7 +203,7 @@ export function PostCard({
             <Detail icon={<UserCheck className="size-4" />} wrap={!isCompact} label={isCompact ? 'Delivery charge' : 'Preferred media'} value={isCompact && /^[0-9]+$/.test(post.witnessContactNumber) ? formatMoney(Number(post.witnessContactNumber)) : post.witnessContactNumber} />
           )}
           {!isCompact && post.socialMediaIds && <Detail icon={<Link2 className="size-4" />} label="Tag To" value={post.socialMediaIds} wrap />}
-          <Detail icon={<MapPin className="size-4" />} label={isCompact && isIndividual ? 'Delivery available in this area only' : 'Target location'} value={locationLabel(post)} wrap />
+          <Detail icon={<MapPin className="size-4" />} label={isCompact ? 'Delivery available in this area only' : 'Target location'} value={locationLabel(post)} wrap />
           </dl>
         </div>
       </div>
