@@ -26,7 +26,8 @@ public record MyProfileDto(
     string Email,
     string? PhoneNumber,
     string? AdditionalPhoneNumber,
-    DateOnly? DateOfBirth);
+    DateOnly? DateOfBirth,
+    int? FollowerCount);
 
 public record UpdateProfileRequest(
     string FullName,
@@ -41,8 +42,8 @@ public record UpdateProfileRequest(
     string? LocalLevel,
     string? Bio);
 
-/// <summary>The only profile change an individual can make: their phone numbers.</summary>
-public record UpdatePhoneRequest(string PhoneNumber, string? AdditionalPhoneNumber);
+/// <summary>The only profile changes an individual can make: their phone number and follower count.</summary>
+public record UpdatePhoneRequest(string PhoneNumber, int? FollowerCount);
 
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword, string ConfirmPassword);
 
@@ -70,8 +71,8 @@ public class UpdatePhoneValidator : AbstractValidator<UpdatePhoneRequest>
     public UpdatePhoneValidator()
     {
         RuleFor(x => x.PhoneNumber).NotEmpty().PhoneNumber();
-        RuleFor(x => x.AdditionalPhoneNumber).PhoneNumber()
-            .When(x => !string.IsNullOrWhiteSpace(x.AdditionalPhoneNumber));
+        RuleFor(x => x.FollowerCount).InclusiveBetween(0, 2_000_000_000)
+            .When(x => x.FollowerCount.HasValue);
     }
 }
 

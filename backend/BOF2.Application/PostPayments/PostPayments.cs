@@ -4,7 +4,7 @@ using BOF2.Domain.Enums;
 namespace BOF2.Application.PostPayments;
 
 /// <summary>What the post form shows so a company can pay.</summary>
-public record PaymentInfoDto(string? QrImageUrl, string? AccountName, string? Instructions, decimal FeeRate);
+public record PaymentInfoDto(string? QrImageUrl, string? AccountName, string? Instructions, decimal FeeRate, decimal ProductFee);
 
 public class PaymentInfoRequest
 {
@@ -17,7 +17,7 @@ public class PostPaymentQuery : PageQuery
     public PostPaymentStatus Status { get; set; } = PostPaymentStatus.Pending;
 }
 
-/// <summary>One advertisement's prepayment, for the admin to check.</summary>
+/// <summary>One post's prepayment, for the admin to check.</summary>
 public record AdminPostPaymentDto(
     Guid PostId,
     string Title,
@@ -36,9 +36,10 @@ public record AdminPostPaymentDto(
     PostPaymentStatus Status,
     DateTime SubmittedAt,
     DateTime? ReviewedAt,
-    string? RejectReason);
+    string? RejectReason,
+    PostType Type);
 
-/// <summary>Money from verified advertisement posts.</summary>
+/// <summary>Money from verified posts.</summary>
 public record PlatformWalletDto(
     decimal FeeEarned,
     decimal TotalReceived,

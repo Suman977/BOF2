@@ -81,7 +81,7 @@ public class UserService(
 
         user.PhoneNumber = request.PhoneNumber.Trim();
         if (user.IndividualProfile is { } individual)
-            individual.AdditionalPhoneNumber = NullIfBlank(request.AdditionalPhoneNumber);
+            individual.FollowerCount = request.FollowerCount;
 
         await db.SaveChangesAsync(ct);
         return await ToMineAsync(user, ct);
@@ -136,7 +136,8 @@ public class UserService(
             user.Email ?? string.Empty,
             user.PhoneNumber,
             user.IndividualProfile?.AdditionalPhoneNumber,
-            user.IndividualProfile?.DateOfBirth);
+            user.IndividualProfile?.DateOfBirth,
+            user.IndividualProfile?.FollowerCount);
 
     private static string? NullIfBlank(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

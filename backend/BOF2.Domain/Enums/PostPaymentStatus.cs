@@ -1,9 +1,9 @@
 namespace BOF2.Domain.Enums;
 
-/// <summary>Where an advertisement post stands with the money the company pays the platform up front.</summary>
+/// <summary>Where a post stands with the money the company pays the platform up front.</summary>
 public enum PostPaymentStatus
 {
-    /// <summary>Product posts, and advertisements made before prepayment existed. Published.</summary>
+    /// <summary>Posts made before prepayment existed. Published.</summary>
     NotRequired = 0,
     /// <summary>The company sent a transaction ID; an admin has to check the money arrived. Not published.</summary>
     Pending = 1,

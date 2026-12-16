@@ -26,14 +26,14 @@ const tabs: { status: PostPaymentStatus; label: string }[] = [
 ]
 
 const emptyText: Record<PostPaymentStatus, { title: string; description: string }> = {
-  Pending: { title: 'Nothing to verify', description: 'When a company pays for an advertisement, it shows up here.' },
+  Pending: { title: 'Nothing to verify', description: 'When a company pays to publish a post, it shows up here.' },
   Verified: { title: 'No published payments yet', description: 'Payments you verify are listed here.' },
   Rejected: { title: 'No rejected payments', description: 'Payments you could not confirm are listed here.' },
 }
 
 const firstError = (error: unknown) => Object.values(getProblem(error)?.errors ?? {})[0]?.[0] ?? getErrorMessage(error)
 
-/** Money companies sent for advertisements: check it arrived and publish the post, and set the QR they pay to. */
+/** Money companies sent to publish posts: check it arrived and publish the post, and set the QR they pay to. */
 export function AdminPostPaymentsPage() {
   useDocumentTitle('Post payments · Admin')
   const [status, setStatus] = useState<PostPaymentStatus>('Pending')
@@ -196,8 +196,14 @@ function PaymentRow({ payment: p }: { payment: AdminPostPayment }) {
 
       <div className="mt-3 grid gap-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:grid-cols-[1fr_auto] sm:items-end">
         <dl className="space-y-1 text-sm">
-          <Line label={`${p.creators.toLocaleString()} creator${p.creators === 1 ? '' : 's'} × ${formatMoney(p.payPerCreator)}`} value={formatMoney(p.budget)} />
-          <Line label="Platform fee" value={formatMoney(p.fee)} />
+          {p.type === 'Type2' ? (
+            <Line label="Product listing fee" value={formatMoney(p.fee)} />
+          ) : (
+            <>
+              <Line label={`${p.creators.toLocaleString()} creator${p.creators === 1 ? '' : 's'} × ${formatMoney(p.payPerCreator)}`} value={formatMoney(p.budget)} />
+              <Line label="Platform fee" value={formatMoney(p.fee)} />
+            </>
+          )}
           <Line label="Transaction ID" value={p.transactionId} strong />
         </dl>
         <div className="sm:pl-6 sm:text-right">
@@ -304,7 +310,7 @@ function QrForm({ info }: { info: PaymentInfo }) {
     <Card className="space-y-4 p-4">
       <div>
         <p className="font-bold text-slate-900">Payment QR code</p>
-        <p className="text-xs text-slate-500">Companies scan this to pay for an advertisement.</p>
+        <p className="text-xs text-slate-500">Companies scan this to pay before their post is published.</p>
       </div>
 
       <label className="group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 p-4 text-center transition hover:border-brand-300 hover:bg-slate-50">
@@ -333,7 +339,7 @@ function QrForm({ info }: { info: PaymentInfo }) {
         <Textarea id="instructions" rows={3} maxLength={500} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Optional, e.g. write your company name in the remarks." />
       </Field>
 
-      {!info.qrImageUrl && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Companies can't publish advertisements until you add a QR code.</p>}
+      {!info.qrImageUrl && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Companies can't publish posts until you add a QR code.</p>}
 
       <Button className="w-full" icon={<Check className="size-4" />} loading={save.isPending} disabled={!image} onClick={submit}>
         Save
