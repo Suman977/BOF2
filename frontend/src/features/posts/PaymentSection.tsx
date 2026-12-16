@@ -14,6 +14,7 @@ export function paymentBreakdown(creators: number, pay: number, feeRate: number)
 
 /** The "pay to publish" step: amount, the admin's QR code and the transaction ID. */
 export function PaymentSection({
+  isProduct,
   info,
   loading,
   error,
@@ -22,6 +23,8 @@ export function PaymentSection({
   register,
   fieldError,
 }: {
+  /** Product posts pay a fixed listing fee instead of creators × pay plus a percentage. */
+  isProduct: boolean
   info: PaymentInfo | undefined
   loading: boolean
   error: unknown
@@ -32,7 +35,8 @@ export function PaymentSection({
 }) {
   const rate = info?.feeRate ?? 0
   const percent = Math.round(rate * 100)
-  const { budget, fee, total } = paymentBreakdown(creators, pay, rate)
+  const advert = paymentBreakdown(creators, pay, rate)
+  const total = isProduct ? (info?.productFee ?? 0) : advert.total
 
   return (
     <Card className="overflow-hidden">
@@ -50,13 +54,19 @@ export function PaymentSection({
           <div className="flex flex-col">
             <Step number={1} label="Check the amount" />
             <dl className="mt-3 flex-1 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
-              <Row label={creators > 0 && pay > 0 ? `${creators.toLocaleString()} creator${creators === 1 ? '' : 's'} × ${formatMoney(pay)}` : 'Creators × pay each'} value={formatMoney(budget)} />
-              <Row label={`Platform fee (${percent}%)`} value={formatMoney(fee)} />
+              {isProduct ? (
+                <Row label="Product listing fee (fixed)" value={formatMoney(total)} />
+              ) : (
+                <>
+                  <Row label={creators > 0 && pay > 0 ? `${creators.toLocaleString()} creator${creators === 1 ? '' : 's'} × ${formatMoney(pay)}` : 'Creators × pay each'} value={formatMoney(advert.budget)} />
+                  <Row label={`Platform fee (${percent}%)`} value={formatMoney(advert.fee)} />
+                </>
+              )}
               <div className="mt-3 border-t border-dashed border-slate-300 pt-3">
-                <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Total to pay</dt>
+                <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{isProduct ? 'Pay exactly' : 'Total to pay'}</dt>
                 <dd className="mt-1 font-display text-3xl font-extrabold break-words text-accent-600 tabular-nums">{formatMoney(total)}</dd>
               </div>
-              {total === 0 && <p className="mt-2 text-xs text-slate-500">Enter the number of creators and the pay per creator above.</p>}
+              {!isProduct && total === 0 && <p className="mt-2 text-xs text-slate-500">Enter the number of creators and the pay per creator above.</p>}
             </dl>
           </div>
 

@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn'
 import { formatMoney } from '@/lib/format'
 import type { PostPayment } from '@/lib/types'
 
-/** Where an advertisement's payment stands. Only its company and admins receive one. */
+/** Where a post's payment stands. Only its company and admins receive one. */
 export function PostPaymentBanner({ postId, payment, isOwner, isAdmin }: { postId: string; payment: PostPayment; isOwner: boolean; isAdmin: boolean }) {
   const view = {
     Pending: {
@@ -38,7 +38,15 @@ export function PostPaymentBanner({ postId, payment, isOwner, isAdmin }: { postI
           <p className="text-sm font-bold">{view.title}</p>
           <p className="text-xs break-words opacity-90">{view.text}</p>
           <p className="mt-1.5 text-xs break-words tabular-nums opacity-90">
-            Creators {formatMoney(payment.budget)} + fee {formatMoney(payment.fee)} = <b>{formatMoney(payment.total)}</b>
+            {payment.budget > 0 ? (
+              <>
+                Creators {formatMoney(payment.budget)} + fee {formatMoney(payment.fee)} = <b>{formatMoney(payment.total)}</b>
+              </>
+            ) : (
+              <>
+                Listing fee <b>{formatMoney(payment.total)}</b>
+              </>
+            )}
             {payment.transactionId && <> · Transaction ID {payment.transactionId}</>}
           </p>
         </div>

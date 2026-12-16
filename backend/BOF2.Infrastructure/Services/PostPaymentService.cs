@@ -56,7 +56,7 @@ public class PostPaymentService(AppDbContext db, ICurrentUser currentUser, IFile
                 p.MinimumNumber, p.MaximumPayment,
                 p.PaymentAmount - p.FeeAmount, p.FeeAmount, p.PaymentAmount,
                 p.PaymentTransactionId!, p.PaymentStatus,
-                p.PaymentSubmittedAt ?? p.CreatedAt, p.PaymentReviewedAt, p.PaymentRejectReason))
+                p.PaymentSubmittedAt ?? p.CreatedAt, p.PaymentReviewedAt, p.PaymentRejectReason, p.Type))
             .ToListAsync(ct);
         return new PagedResult<AdminPostPaymentDto>(items, query.Page, query.PageSize, total);
     }
@@ -153,5 +153,5 @@ public class PostPaymentService(AppDbContext db, ICurrentUser currentUser, IFile
     }
 
     private static PaymentInfoDto ToDto(PaymentSettings? s) =>
-        new(s?.QrImageUrl, s?.AccountName, s?.Instructions, PaymentRules.PlatformFeeRate);
+        new(s?.QrImageUrl, s?.AccountName, s?.Instructions, PaymentRules.PlatformFeeRate, PaymentRules.ProductListingFee);
 }

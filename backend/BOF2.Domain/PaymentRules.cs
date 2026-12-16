@@ -23,5 +23,10 @@ public static class PaymentRules
     public static decimal PlatformFee(decimal budget) =>
         Math.Round(budget * PlatformFeeRate, 2, MidpointRounding.AwayFromZero);
 
+    /// <summary>
+    /// Product posts: a fixed fee paid to the platform before the post is published, verified the same way.
+    /// </summary>
+    public const decimal ProductListingFee = 500;
+
     // Claim flow: the individual claims with a proof photo → the company approves → the admin pays into the wallet.
 }

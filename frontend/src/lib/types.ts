@@ -355,6 +355,8 @@ export interface MyProfile {
   additionalPhoneNumber: string | null
   /** YYYY-MM-DD */
   dateOfBirth: string | null
+  /** Individuals: followers or subscribers, as they entered it. */
+  followerCount: number | null
 }
 
 export interface Ad {

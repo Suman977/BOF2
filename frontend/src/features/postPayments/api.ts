@@ -2,14 +2,15 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { adminKeys } from '@/features/admin/api'
 import { postKeys } from '@/features/posts/api'
 import { api } from '@/lib/api'
-import type { PagedResult, PostPaymentStatus } from '@/lib/types'
+import type { PagedResult, PostPaymentStatus, PostType } from '@/lib/types'
 
-/** How a company pays the platform: the admin's QR code and the fee on top of the creator budget. */
+/** How a company pays the platform: the admin's QR code, the advertisement fee rate and the product listing fee. */
 export interface PaymentInfo {
   qrImageUrl: string | null
   accountName: string | null
   instructions: string | null
   feeRate: number
+  productFee: number
 }
 
 export interface AdminPostPayment {
@@ -31,6 +32,7 @@ export interface AdminPostPayment {
   submittedAt: string
   reviewedAt: string | null
   rejectReason: string | null
+  type: PostType
 }
 
 export interface PlatformWallet {

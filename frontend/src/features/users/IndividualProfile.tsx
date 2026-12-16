@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Lock } from 'lucide-react'
 import { Alert, Avatar, Button, Field, Input, toast } from '@/components/ui'
-import { optionalPhone, phone } from '@/features/auth/schemas'
+import { phone } from '@/features/auth/schemas'
 import { formatDay } from '@/lib/format'
 import { applyServerErrors } from '@/lib/formErrors'
 import type { MyProfile } from '@/lib/types'
@@ -30,7 +30,7 @@ export function LockedProfile({ me }: { me: MyProfile }) {
         <Avatar name={profile.fullName} src={profile.avatarUrl} size="xl" />
         <p className="flex items-start gap-2 text-sm text-slate-600">
           <Lock className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-          Your details can't be changed after registration. You can only change your phone number below. Something wrong? Contact support.
+          Your details can't be changed after registration. You can only change your phone number and follower count below. Something wrong? Contact support.
         </p>
       </div>
       <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-slate-200/70 ring-1 ring-slate-200/70 sm:grid-cols-2">
@@ -45,7 +45,10 @@ export function LockedProfile({ me }: { me: MyProfile }) {
   )
 }
 
-const schema = z.object({ phoneNumber: phone, additionalPhoneNumber: optionalPhone })
+const schema = z.object({
+  phoneNumber: phone,
+  followerCount: z.string().trim().regex(/^[0-9]{0,10}$/, 'Enter a whole number, e.g. 2500').refine((v) => Number(v) <= 2_000_000_000, 'Too large'),
+})
 type Values = z.infer<typeof schema>
 
 export function PhoneForm({ me }: { me: MyProfile }) {
@@ -59,17 +62,17 @@ export function PhoneForm({ me }: { me: MyProfile }) {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { phoneNumber: me.phoneNumber ?? '', additionalPhoneNumber: me.additionalPhoneNumber ?? '' },
+    defaultValues: { phoneNumber: me.phoneNumber ?? '', followerCount: me.followerCount?.toString() ?? '' },
   })
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
     try {
-      await update.mutateAsync({ phoneNumber: values.phoneNumber, additionalPhoneNumber: values.additionalPhoneNumber || null })
+      await update.mutateAsync({ phoneNumber: values.phoneNumber, followerCount: values.followerCount ? Number(values.followerCount) : null })
       reset(values)
-      toast.success('Phone number saved')
+      toast.success('Saved')
     } catch (error) {
-      setFormError(applyServerErrors(error, setError, ['phoneNumber', 'additionalPhoneNumber']))
+      setFormError(applyServerErrors(error, setError, ['phoneNumber', 'followerCount']))
     }
   })
 
@@ -80,13 +83,13 @@ export function PhoneForm({ me }: { me: MyProfile }) {
         <Field label="Phone number" htmlFor="phoneNumber" error={errors.phoneNumber?.message}>
           <Input id="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" {...register('phoneNumber')} aria-invalid={!!errors.phoneNumber} />
         </Field>
-        <Field label="Additional number" htmlFor="additionalPhoneNumber" optional error={errors.additionalPhoneNumber?.message}>
-          <Input id="additionalPhoneNumber" type="tel" inputMode="tel" {...register('additionalPhoneNumber')} aria-invalid={!!errors.additionalPhoneNumber} />
+        <Field label="Number of followers / subscribers" htmlFor="followerCount" optional error={errors.followerCount?.message}>
+          <Input id="followerCount" type="text" inputMode="numeric" maxLength={10} placeholder="e.g. 2500" {...register('followerCount')} aria-invalid={!!errors.followerCount} />
         </Field>
       </div>
       <div className="flex justify-end">
         <Button type="submit" loading={isSubmitting} disabled={!isDirty}>
-          Save phone number
+          Save
         </Button>
       </div>
     </form>

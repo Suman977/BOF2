@@ -67,7 +67,7 @@ export function useUpdateProfile() {
 export function useUpdatePhone() {
   const sync = useSyncMe()
   return useMutation({
-    mutationFn: async (payload: { phoneNumber: string; additionalPhoneNumber: string | null }) =>
+    mutationFn: async (payload: { phoneNumber: string; followerCount: number | null }) =>
       (await api.put<MyProfile>('/users/me/phone', payload)).data,
     onSuccess: sync,
   })

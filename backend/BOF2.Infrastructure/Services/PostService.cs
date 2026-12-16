@@ -19,7 +19,7 @@ public class PostService(
 
     public async Task<PagedResult<PostDto>> GetFeedAsync(PostQuery query, CancellationToken ct = default)
     {
-        // Advertisements waiting for payment verification show only to their company and admins.
+        // Posts waiting for payment verification show only to their company and admins.
         var posts = ApplyFilters(db.Posts.AsNoTracking().VisibleTo(currentUser.UserId, currentUser.IsAdmin), query);
 
         // Full Type 1 posts leave the feed; their company and admins still see them (marked closed).
@@ -103,8 +103,7 @@ public class PostService(
 
         var post = new Post { AuthorId = userId };
         Apply(post, request);
-        if (post.Type == PostType.Type1)
-            await SubmitPaymentAsync(post, request.TransactionId, ct);
+        await SubmitPaymentAsync(post, request.TransactionId, ct);
 
         var saved = await SaveAllAsync(newMedia, ct);
         SetMedia(post, saved);
@@ -145,8 +144,9 @@ public class PostService(
         // Otherwise a free product post could be turned into an advertisement that was never paid for.
         if (request.Type != post.Type)
             throw FieldError("Type", "The post type can't be changed. Create a new post instead.");
-        // Once money is sent for a number of creators and a price, those two stay as paid.
-        if (post.PaymentStatus is PostPaymentStatus.Pending or PostPaymentStatus.Verified
+        // Once money is sent for a number of creators and a price, those two stay as paid. A product's price
+        // doesn't change its flat fee, so it stays editable.
+        if (post.Type == PostType.Type1 && post.PaymentStatus is PostPaymentStatus.Pending or PostPaymentStatus.Verified
             && (request.MinimumNumber != post.MinimumNumber || request.MaximumPayment != post.MaximumPayment))
             throw FieldError("MaximumPayment", "The number of creators and pay per creator can't change after you paid.");
 
@@ -213,7 +213,7 @@ public class PostService(
         new(new Dictionary<string, string[]> { [field] = [message] });
 
     /// <summary>
-    /// Records the company's payment for an advertisement and asks the admins to check it. The post stays
+    /// Records the company's payment for a post and asks the admins to check it. The post stays
     /// unpublished until one of them does. The changes are saved together with the post.
     /// </summary>
     private async Task SubmitPaymentAsync(Post post, string? transactionId, CancellationToken ct)
@@ -229,8 +229,10 @@ public class PostService(
                                          && (p.PaymentStatus == PostPaymentStatus.Pending || p.PaymentStatus == PostPaymentStatus.Verified), ct))
             throw FieldError("TransactionId", "This transaction ID was already used for another post.");
 
-        var budget = post.MinimumNumber * post.MaximumPayment;
-        post.FeeAmount = PaymentRules.PlatformFee(budget);
+        // An advertisement prepays its creators plus a percentage; a product pays only the flat listing fee.
+        var isProduct = post.Type == PostType.Type2;
+        var budget = isProduct ? 0 : post.MinimumNumber * post.MaximumPayment;
+        post.FeeAmount = isProduct ? PaymentRules.ProductListingFee : PaymentRules.PlatformFee(budget);
         post.PaymentAmount = budget + post.FeeAmount;
         post.PaymentTransactionId = id;
         post.PaymentStatus = PostPaymentStatus.Pending;

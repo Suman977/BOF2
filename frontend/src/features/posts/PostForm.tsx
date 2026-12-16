@@ -266,16 +266,16 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
   const clearDistrict = useCallback(() => setValue('district', ''), [setValue])
   const clearLocalLevel = useCallback(() => setValue('localLevel', ''), [setValue])
 
-  // A new advertisement is paid for before it is published; a rejected payment is sent again.
+  // A new post is paid for before it is published; a rejected payment is sent again.
   const paymentStatus = post?.payment?.status
-  const needsPayment = selectedType === 'Type1' && (!post || paymentStatus === 'Rejected')
+  const needsPayment = !!selectedType && (!post || paymentStatus === 'Rejected')
   // Money already sent: the number of creators and the pay stay as paid.
-  const amountsLocked = paymentStatus === 'Pending' || paymentStatus === 'Verified'
+  const amountsLocked = !isType2 && (paymentStatus === 'Pending' || paymentStatus === 'Verified')
   const paymentInfo = usePaymentInfo(needsPayment)
   const creators = watch('minimumNumber') || 0
   const pay = watch('maximumPayment') || 0
   const transactionId = watch('transactionId')?.trim() ?? ''
-  const paymentReady = !needsPayment || (!!paymentInfo.data?.qrImageUrl && creators > 0 && pay > 0 && transactionId.length >= 4)
+  const paymentReady = !needsPayment || (!!paymentInfo.data?.qrImageUrl && (isType2 || (creators > 0 && pay > 0)) && transactionId.length >= 4)
 
 
 
@@ -641,6 +641,7 @@ export function PostForm({ post, onSaved }: { post?: Post; onSaved: (post: Post)
 
       {needsPayment && (
         <PaymentSection
+          isProduct={isType2}
           info={paymentInfo.data}
           loading={paymentInfo.isLoading}
           error={paymentInfo.error}

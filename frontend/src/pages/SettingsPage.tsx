@@ -27,7 +27,7 @@ export function SettingsPage() {
               <Section title="Profile" description="What companies see when you apply.">
                 <LockedProfile me={me.data} />
               </Section>
-              <Section title="Phone number" description="Only you and the companies you apply to see it.">
+              <Section title="Phone number and followers" description="Companies you apply to see your phone number.">
                 <PhoneForm me={me.data} />
               </Section>
             </>
